@@ -661,6 +661,120 @@ class ConsultarPerfilTests(TestCase):
         self.assertContains(response, "Este enlace ya se utilizó o venció")
         self.assertNotContains(response, "Guardar nueva contraseña")
 
+    def test_usuario_creado_con_google_puede_establecer_contrasena_por_correo(self):
+        from allauth.socialaccount.models import SocialAccount
+
+        usuario_google = get_user_model().objects.create_user(
+            username="companero-google",
+            email="companero.google@example.com",
+            password=None,
+            first_name="Laura",
+            last_name="Gómez",
+            tipo_documento="CC",
+            documento="1020304050",
+            fecha_nacimiento=date(1998, 5, 10),
+            telefono="3112223344",
+        )
+        self.assertFalse(usuario_google.has_usable_password())
+        SocialAccount.objects.create(
+            user=usuario_google,
+            provider="google",
+            uid="google-uid-12345",
+        )
+
+        response = self.client.post(
+            "/accounts/password_reset/",
+            {"email": "COMPANERO.GOOGLE@example.com"},
+        )
+
+        self.assertRedirects(response, "/accounts/password_reset/done/")
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, [usuario_google.email])
+
+        reset_url = re.search(r"http://testserver(\S+)", mail.outbox[0].body)
+        self.assertIsNotNone(reset_url)
+
+        confirm_response = self.client.get(reset_url.group(1))
+        self.assertEqual(confirm_response.status_code, 302)
+        set_password_url = confirm_response["Location"]
+
+        save_response = self.client.post(
+            set_password_url,
+            {
+                "new_password1": "ClaveNuevaGoogle123!",
+                "new_password2": "ClaveNuevaGoogle123!",
+            },
+        )
+        self.assertRedirects(save_response, "/accounts/reset/done/")
+
+        usuario_google.refresh_from_db()
+        self.assertTrue(usuario_google.has_usable_password())
+        self.assertTrue(usuario_google.check_password("ClaveNuevaGoogle123!"))
+
+        login_response = self.client.post(
+            "/accounts/login/",
+            {
+                "email": usuario_google.email,
+                "password": "ClaveNuevaGoogle123!",
+            },
+        )
+        self.assertRedirects(
+            login_response,
+            "/usuario/perfil/",
+            fetch_redirect_response=False,
+        )
+
+    def test_usuario_sin_contrasena_ni_cuenta_social_no_recibe_restablecimiento(self):
+        usuario_bloqueado = get_user_model().objects.create_user(
+            username="sin-clave",
+            email="sin.clave@example.com",
+            password=None,
+            first_name="Sin",
+            last_name="Clave",
+            tipo_documento="CC",
+            documento="5040302010",
+            fecha_nacimiento=date(1992, 3, 15),
+            telefono="3123334455",
+        )
+        self.assertFalse(usuario_bloqueado.has_usable_password())
+
+        response = self.client.post(
+            "/accounts/password_reset/",
+            {"email": usuario_bloqueado.email},
+        )
+
+        self.assertRedirects(response, "/accounts/password_reset/done/")
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_usuario_google_inactivo_no_recibe_restablecimiento(self):
+        from allauth.socialaccount.models import SocialAccount
+
+        usuario_inactivo = get_user_model().objects.create_user(
+            username="google-inactivo",
+            email="inactivo.google@example.com",
+            password=None,
+            is_active=False,
+            first_name="Inactivo",
+            last_name="Google",
+            tipo_documento="CC",
+            documento="6050403020",
+            fecha_nacimiento=date(1994, 7, 22),
+            telefono="3134445566",
+        )
+        SocialAccount.objects.create(
+            user=usuario_inactivo,
+            provider="google",
+            uid="google-uid-inactivo",
+        )
+
+        response = self.client.post(
+            "/accounts/password_reset/",
+            {"email": usuario_inactivo.email},
+        )
+
+        self.assertRedirects(response, "/accounts/password_reset/done/")
+        self.assertEqual(len(mail.outbox), 0)
+
     def test_recuperacion_no_revela_si_el_correo_existe(self):
         known_response = self.client.post(
             "/accounts/password_reset/",

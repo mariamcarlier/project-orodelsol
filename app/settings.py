@@ -37,6 +37,11 @@ ALLOWED_HOSTS += [
     for host in os.environ.get("DJANGO_ALLOWED_HOSTS", "").split(",")
     if host.strip()
 ]
+CSRF_TRUSTED_ORIGINS = [
+    origin.strip()
+    for origin in os.environ.get("DJANGO_CSRF_TRUSTED_ORIGINS", "").split(",")
+    if origin.strip()
+]
 
 # Application definition
 INSTALLED_APPS = [
@@ -186,18 +191,28 @@ STORAGES = {
 MEDIA_URL = "media/"
 MEDIA_ROOT = BASE_DIR / "media"
 
-# ENVIO DE CORREOS ELECTRÓNICOS (FORZADO A SMTP GMAIL)
+# ENVÍO DE CORREOS ELECTRÓNICOS (SMTP GMAIL)
 EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
-EMAIL_HOST = "smtp.gmail.com"
-EMAIL_PORT = 587
-EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER", "")
-EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD", "")
-EMAIL_USE_TLS = True
-# Utiliza la variable del remitente autenticado
+EMAIL_HOST = os.getenv("EMAIL_HOST", "smtp.gmail.com").strip()
+EMAIL_PORT = int(os.getenv("EMAIL_PORT", "587"))
+EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER", "").strip()
+EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD", "").strip()
+EMAIL_USE_TLS = os.getenv("EMAIL_USE_TLS", "True").strip().lower() in {
+    "1",
+    "true",
+    "yes",
+    "on",
+}
+EMAIL_TIMEOUT = 10
 DEFAULT_FROM_EMAIL = f"Joyería Oro del Sol <{EMAIL_HOST_USER}>"
 
-if not EMAIL_HOST_PASSWORD:
-    raise ImproperlyConfigured("Define EMAIL_HOST_PASSWORD en tu archivo .env.")
+if "test" not in sys.argv and (not EMAIL_HOST_USER or not EMAIL_HOST_PASSWORD):
+    raise ImproperlyConfigured(
+        "Define EMAIL_HOST_USER y EMAIL_HOST_PASSWORD en tu archivo .env."
+    )
+
+# El enlace de restablecimiento de contraseña vence en 30 minutos.
+PASSWORD_RESET_TIMEOUT = 1800
 
 # Redirecciones de autenticación
 LOGIN_URL = "core:iniciar_sesion"
@@ -205,8 +220,8 @@ LOGIN_REDIRECT_URL = "usuarios:perfil"
 LOGOUT_REDIRECT_URL = "core:iniciar_sesion"
 
 SESSION_COOKIE_HTTPONLY = True
-SESSION_COOKIE_SECURE = False
-CSRF_COOKIE_SECURE = False
+SESSION_COOKIE_SECURE = not DEBUG
+CSRF_COOKIE_SECURE = not DEBUG
 
 # Optimización para pruebas (tests)
 if "test" in sys.argv:

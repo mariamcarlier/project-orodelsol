@@ -1,11 +1,9 @@
-from django import forms
-
-from django.contrib.auth import authenticate, get_user_model
+import unicodedata
 
 from allauth.account.forms import SignupForm
+from allauth.socialaccount.models import SocialAccount
 from django import forms
-from django.contrib.auth import get_user_model
-
+from django.contrib.auth import authenticate, get_user_model
 from django.contrib.auth.forms import (
     AuthenticationForm,
     PasswordResetForm,
@@ -22,7 +20,40 @@ LOGIN_MAX_ATTEMPTS = 5
 LOGIN_ATTEMPT_WINDOW = 15 * 60
 
 
+def _emails_equivalentes(correo_a, correo_b):
+    return (
+        unicodedata.normalize("NFKC", correo_a).casefold()
+        == unicodedata.normalize("NFKC", correo_b).casefold()
+    )
+
+
 class HostAwarePasswordResetForm(PasswordResetForm):
+    def get_users(self, email):
+        """Incluye usuarios activos con contraseña o registrados con cuenta social (Google).
+
+        Por defecto, PasswordResetForm omite cuentas sin contraseña utilizable
+        (por ejemplo, las creadas con Google OAuth). Aquí se permite que esas
+        cuentas puedan establecer o restablecer una contraseña por correo,
+        manteniendo bloqueadas las cuentas inactivas o sin cuenta social.
+        """
+        user_model = get_user_model()
+        email_field_name = user_model.get_email_field_name()
+        active_users = user_model._default_manager.filter(
+            **{
+                f"{email_field_name}__iexact": email,
+                "is_active": True,
+            }
+        )
+        return (
+            user
+            for user in active_users
+            if (
+                user.has_usable_password()
+                or SocialAccount.objects.filter(user=user).exists()
+            )
+            and _emails_equivalentes(email, getattr(user, email_field_name))
+        )
+
     def save(self, request, **kwargs):
         kwargs["domain_override"] = request.get_host()
         return super().save(request=request, **kwargs)
