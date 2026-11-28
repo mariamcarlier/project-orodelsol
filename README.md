@@ -42,7 +42,7 @@ cd project-orodelsol
 
 # 2. Entorno virtual
 python -m venv .venv
-source .venv/bin/activate        # Windows: .venv\Scripts\activate
+# terminal-Bash: source .venv/bin/activate        # Windows: .venv\Scripts\activate
 
 # 3. Dependencias
 pip install -r requirements.txt
