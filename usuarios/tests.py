@@ -661,6 +661,30 @@ class ConsultarPerfilTests(TestCase):
         self.assertContains(response, "Este enlace ya se utilizó o venció")
         self.assertNotContains(response, "Guardar nueva contraseña")
 
+    def test_recuperacion_envia_asunto_y_version_html_escapada(self):
+        self.usuario.first_name = '<script>alert(1)</script>'
+        self.usuario.save(update_fields=["first_name"])
+
+        response = self.client.post(
+            "/accounts/password_reset/",
+            {"email": self.usuario.email},
+        )
+
+        self.assertRedirects(response, "/accounts/password_reset/done/")
+        self.assertEqual(len(mail.outbox), 1)
+        correo = mail.outbox[0]
+        self.assertEqual(
+            correo.subject,
+            "Restablece tu contraseña — Joyas Oro del Sol",
+        )
+        self.assertEqual(len(correo.alternatives), 1)
+        html, mimetype = correo.alternatives[0]
+        self.assertEqual(mimetype, "text/html")
+        self.assertIn("Restablecer contraseña", html)
+        self.assertIn('href="http://testserver/accounts/reset/', html)
+        self.assertNotIn("<script>alert(1)</script>", html)
+        self.assertIn("&lt;script&gt;alert(1)&lt;/script&gt;", html)
+
     def test_usuario_creado_con_google_puede_establecer_contrasena_por_correo(self):
         from allauth.socialaccount.models import SocialAccount
 
