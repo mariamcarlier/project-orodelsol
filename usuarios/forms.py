@@ -13,7 +13,7 @@ from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.utils.crypto import salted_hmac
 
-from .models import Usuario
+from .models import Usuario, generar_username
 
 
 LOGIN_MAX_ATTEMPTS = 5
@@ -149,13 +149,14 @@ class RegistroUsuarioForm(UserCreationForm):
     class Meta(UserCreationForm.Meta):
         model = Usuario
         fields = [  # noqa: RUF012
-            "username", "email", "first_name", "last_name",
+            "email", "first_name", "last_name",
             "tipo_documento", "documento", "fecha_nacimiento", "telefono", "rol",
         ]
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         for field_name in (
+            "email",
             "first_name",
             "last_name",
             "tipo_documento",
@@ -173,11 +174,18 @@ class RegistroUsuarioForm(UserCreationForm):
             raise forms.ValidationError("Ya hay registrado un usuario con esta dirección de correo electrónico.")
         return email.lower() if email else email
 
+    def save(self, commit=True):
+        usuario = super().save(commit=False)
+        if not usuario.username:
+            usuario.username = generar_username(usuario.first_name, usuario.email)
+        if commit:
+            usuario.save()
+        return usuario
+
 
 class RegistroClienteForm(RegistroUsuarioForm):
     class Meta(RegistroUsuarioForm.Meta):
         fields = (
-            "username",
             "email",
             "first_name",
             "last_name",

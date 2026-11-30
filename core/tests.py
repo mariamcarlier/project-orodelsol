@@ -464,12 +464,14 @@ class PanelAdministracionTests(TestCase):
 
     def test_crear_usuario_desde_el_dashboard_asigna_rol(self):
         url = reverse("core:admin_section", kwargs={"seccion": "usuarios"})
+        get_response = self.client.get(url)
+        self.assertNotIn("username", get_response.context["recurso"]["crear_formulario"].fields)
+
         response = self.client.post(
             url,
             {
                 "recurso": "usuarios",
                 "accion": "create",
-                "usuarios-nuevo-username": "nuevo_mayorista",
                 "usuarios-nuevo-email": "mayorista@example.com",
                 "usuarios-nuevo-first_name": "Nuevo",
                 "usuarios-nuevo-last_name": "Mayorista",
@@ -484,7 +486,8 @@ class PanelAdministracionTests(TestCase):
         )
 
         self.assertRedirects(response, f"{url}#registros")
-        nuevo_usuario = get_user_model().objects.get(username="nuevo_mayorista")
+        nuevo_usuario = get_user_model().objects.get(email="mayorista@example.com")
+        self.assertTrue(nuevo_usuario.username)
         self.assertEqual(nuevo_usuario.rol, "MAYORISTA")
         self.assertTrue(nuevo_usuario.check_password("StrongPass123!"))
 

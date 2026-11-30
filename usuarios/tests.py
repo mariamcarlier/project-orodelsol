@@ -63,6 +63,7 @@ class ConsultarPerfilTests(TestCase):
         self.assertContains(response, "Cliente")
         self.assertNotContains(response, self.otro_usuario.email)
         self.assertNotContains(response, self.otro_usuario.documento)
+        self.assertNotContains(response, "Nombre de usuario")
         self.assertNotContains(response, 'name="first_name"', html=False)
         self.assertContains(response, 'action="/logout/"', html=False)
         self.assertContains(response, 'href="/usuario/perfil/editar/"', html=False)
@@ -579,7 +580,6 @@ class ConsultarPerfilTests(TestCase):
         response = self.client.post(
             "/usuario/registrar/",
             {
-                "username": "nuevo",
                 "email": "nuevo@example.com",
                 "first_name": "Nuevo",
                 "last_name": "Usuario",
@@ -594,7 +594,8 @@ class ConsultarPerfilTests(TestCase):
         )
 
         self.assertRedirects(response, "/usuario/registrar/")
-        nuevo_usuario = get_user_model().objects.get(username="nuevo")
+        nuevo_usuario = get_user_model().objects.get(email="nuevo@example.com")
+        self.assertTrue(nuevo_usuario.username)
         self.assertEqual(nuevo_usuario.telefono, "3005556677")
         self.assertTrue(nuevo_usuario.check_password("StrongPass123!"))
 
