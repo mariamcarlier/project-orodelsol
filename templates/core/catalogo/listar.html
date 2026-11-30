@@ -4,7 +4,7 @@
 {% block title %}Catálogo | Oro del Sol{% endblock %}
 {% block body_class %}catalog-body{% endblock %}
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/catalogo.css' %}?v=4">
+<link rel="stylesheet" href="{% static 'css/catalogo.css' %}?v=5">
 {% endblock %}
 
 {% block content %}
@@ -15,34 +15,37 @@
     <p class="body-text">Explora los diseños disponibles de Oro del Sol.</p>
   </header>
 
-  <form class="catalog-search" method="get" action="{% url 'core:catalogo' %}">
-    <label class="catalog-search__label" for="catalog-query">Buscar en el catálogo</label>
-    <div class="catalog-search__controls">
-      <div class="catalog-search__field">
-        <svg class="catalog-search__icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          <circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="1.6"/>
-          <path d="m16 16 4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
-        </svg>
-        <input
-          id="catalog-query"
-          name="q"
-          type="search"
-          value="{{ busqueda }}"
-          placeholder="Nombre, colección o detalle"
-        >
-      </div>
-      <button type="submit">
-        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          <circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="1.6"/>
-          <path d="m16 16 4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
-        </svg>
-        <span>Buscar</span>
-      </button>
-      {% if busqueda %}
-        <a class="catalog-search__clear" href="{% url 'core:catalogo' %}">Limpiar búsqueda</a>
-      {% endif %}
+  <section class="catalog-search" aria-labelledby="catalog-search-title">
+    <h2 class="catalog-search__title" id="catalog-search-title">Buscar en Oro del Sol</h2>
+    <form class="catalog-search__form" method="get" action="{% url 'core:catalogo' %}" role="search">
+      <label class="sr-only" for="catalog-query">Buscar productos y colecciones</label>
+      <svg class="catalog-search__icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="1.6"/>
+        <path d="m16 16 4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+      </svg>
+      <input
+        id="catalog-query"
+        name="q"
+        type="search"
+        value="{{ busqueda }}"
+        placeholder="Busca anillos, colecciones y más..."
+      >
+    </form>
+
+    <div class="catalog-search__popular">
+      <h3>Búsquedas populares</h3>
+      <nav aria-label="Búsquedas populares">
+        <a href="{% url 'core:catalogo' %}?q=anillos">Anillos</a>
+        <a href="{% url 'core:catalogo' %}?q=pulseras">Pulseras</a>
+        <a href="{% url 'core:catalogo' %}?q=aretes">Aretes</a>
+        <a href="{% url 'core:catalogo' %}?q=dijes">Dijes</a>
+      </nav>
     </div>
-  </form>
+
+    {% if busqueda %}
+      <a class="catalog-search__clear" href="{% url 'core:catalogo' %}">Limpiar búsqueda</a>
+    {% endif %}
+  </section>
 
   <div class="catalog-results">
     <p class="catalog-results__count" aria-live="polite">
@@ -53,28 +56,35 @@
     <div class="products-grid catalog-grid" id="productos">
       {% for producto in productos %}
         <article class="product-card" data-product-id="{{ producto.pk }}">
+          {% with nombre=producto.nombre|cut:"[DEMO] " coleccion=producto.coleccion.nombre|cut:"[DEMO] " %}
           <div class="product-card__media">
             {% if producto.imagen_url %}
-              <img src="{{ producto.imagen_url }}" data-image-fallback="{% static 'img/coleccion-almadorada.webp' %}" alt="{{ producto.nombre }}" loading="lazy">
+              <img src="{{ producto.imagen_url }}" data-image-fallback="{% static 'img/coleccion-almadorada.webp' %}" alt="{{ nombre }}" loading="lazy">
             {% else %}
-              <img src="{% static 'img/coleccion-almadorada.webp' %}" alt="{{ producto.nombre }}" loading="lazy">
+              <img src="{% static 'img/coleccion-almadorada.webp' %}" alt="{{ nombre }}" loading="lazy">
             {% endif %}
             {% if producto.destacado %}<span class="product-card__badge product-card__badge--fav">Destacado</span>{% endif %}
             <div class="product-card__actions">
               <button class="product-card__btn" type="button" data-action="favorite"
-                      aria-label="Añadir {{ producto.nombre }} a favoritos" aria-pressed="false">♡</button>
+                      aria-label="Añadir {{ nombre }} a favoritos" aria-pressed="false">♡</button>
             </div>
             <button class="product-card__bar" type="button" data-action="add-to-cart"
-                    data-product-name="{{ producto.nombre }}"
+                    data-product-name="{{ nombre }}"
                     data-product-price="{{ producto.precio|floatformat:0 }}">
               Añadir al carrito
             </button>
           </div>
           <div class="product-card__info">
-            <span class="product-card__label">{{ producto.detalle }} · {{ producto.coleccion.nombre }}</span>
-            <h2 class="product-card__name">{{ producto.nombre }}</h2>
+            <span class="product-card__label">
+              {% if producto.detalle and producto.detalle != "Producto de demostración" %}
+                {{ producto.detalle }} ·
+              {% endif %}
+              {{ coleccion }}
+            </span>
+            <h2 class="product-card__name">{{ nombre }}</h2>
             <p class="product-card__price"><strong>COP ${{ producto.precio|floatformat:0 }}</strong></p>
           </div>
+          {% endwith %}
         </article>
       {% empty %}
         <p class="catalog-empty">

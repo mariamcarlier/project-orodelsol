@@ -1,8 +1,19 @@
 from decimal import Decimal
 
+from django.conf import settings
 from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
 from django.db import models
-from django.db.models import Exists, OuterRef, Prefetch, Q
+from django.db import transaction
+from django.db.models import (
+    Exists,
+    ExpressionWrapper,
+    F,
+    OuterRef,
+    Prefetch,
+    Q,
+    Sum,
+)
+from django.utils import timezone
 
 from . import portadas
 from .upload_paths import (
@@ -97,6 +108,20 @@ class Coleccion(models.Model):
             campos = kwargs["update_fields"] = {*campos, portadas.CAMPO_DETALLE}
         with portadas.cuidar_archivos(self, campos):
             super().save(*args, **kwargs)
+
+
+class Categoria(models.Model):
+    nombre = models.CharField(max_length=100, unique=True)
+    descripcion = models.TextField(blank=True)
+    activa = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ("nombre",)
+        verbose_name = "categoría"
+        verbose_name_plural = "categorías"
+
+    def __str__(self):
+        return self.nombre
 
 
 def _sin_ceros(valor):
@@ -250,6 +275,13 @@ class Producto(models.Model):
         Coleccion,
         on_delete=models.PROTECT,
         related_name="productos",
+    )
+    categoria = models.ForeignKey(
+        Categoria,
+        on_delete=models.SET_NULL,
+        related_name="productos",
+        null=True,
+        blank=True,
     )
     codigo = models.CharField(max_length=30, unique=True, blank=True)
     nombre = models.CharField(max_length=120)
@@ -510,6 +542,269 @@ class VarianteProducto(models.Model):
     def save(self, *args, **kwargs):
         self.sku = (self.sku or "").strip().upper()
         super().save(*args, **kwargs)
+
+
+class Pedido(models.Model):
+    class Estado(models.TextChoices):
+        PENDIENTE = "pendiente", "Pendiente"
+        PAGADO = "pagado", "Pagado"
+        EN_ENVIO = "en_envio", "En envío"
+        ENTREGADO = "entregado", "Entregado"
+        CANCELADO = "cancelado", "Cancelado"
+
+    ESTADOS_CON_STOCK = (Estado.PAGADO, Estado.EN_ENVIO, Estado.ENTREGADO)
+
+    cliente = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="pedidos",
+        limit_choices_to={"rol": "CLIENTE"},
+    )
+    fecha_creacion = models.DateTimeField(auto_now_add=True)
+    fecha_actualizacion = models.DateTimeField(auto_now=True)
+    estado = models.CharField(
+        max_length=20,
+        choices=Estado.choices,
+        default=Estado.PENDIENTE,
+    )
+    total = models.DecimalField(
+        max_digits=14,
+        decimal_places=2,
+        default=Decimal("0.00"),
+        editable=False,
+    )
+    metodo_pago = models.CharField(max_length=80)
+    direccion_envio = models.TextField()
+    es_demo = models.BooleanField(default=False, editable=False)
+
+    class Meta:
+        ordering = ("-fecha_creacion",)
+        verbose_name = "pedido"
+        verbose_name_plural = "pedidos"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(total__gte=0),
+                name="pedido_total_no_negativo",
+            ),
+        ]
+
+    def __str__(self):
+        referencia = self.pk or "nuevo"
+        return f"Pedido #{referencia} · {self.get_estado_display()}"
+
+    @transaction.atomic
+    def save(self, *args, **kwargs):
+        if self.estado not in self.Estado.values:
+            raise ValidationError({"estado": "El estado del pedido no es válido."})
+
+        if self._state.adding:
+            if self.cliente.rol != "CLIENTE":
+                raise ValidationError(
+                    {"cliente": "El pedido debe pertenecer a un usuario Cliente."}
+                )
+            if self.estado != self.Estado.PENDIENTE:
+                raise ValidationError(
+                    {"estado": "Crea el pedido pendiente y luego confirma el pago."}
+                )
+            self.total = Decimal("0.00")
+            return super().save(*args, **kwargs)
+
+        anterior = type(self).objects.select_for_update().get(pk=self.pk)
+        tenia_stock_descontado = anterior.estado in self.ESTADOS_CON_STOCK
+        debe_descontar_stock = self.estado in self.ESTADOS_CON_STOCK
+
+        if tenia_stock_descontado and self.estado == self.Estado.PENDIENTE:
+            raise ValidationError(
+                {"estado": "Un pedido confirmado no puede volver a pendiente; cancélalo."}
+            )
+        if not tenia_stock_descontado and debe_descontar_stock:
+            self._descontar_stock()
+        elif (
+            tenia_stock_descontado
+            and self.estado == self.Estado.CANCELADO
+        ):
+            self._devolver_stock()
+
+        return super().save(*args, **kwargs)
+
+    def _detalles_por_variante(self):
+        return (
+            self.detalles.values("variante_id", "variante__sku")
+            .annotate(cantidad_total=Sum("cantidad"))
+            .order_by("variante_id")
+        )
+
+    def _descontar_stock(self):
+        detalles = list(self._detalles_por_variante())
+        if not detalles:
+            raise ValidationError(
+                {"estado": "Agrega al menos un detalle antes de confirmar el pedido."}
+            )
+
+        for detalle in detalles:
+            actualizado = VarianteProducto.objects.filter(
+                pk=detalle["variante_id"],
+                activa=True,
+                stock__gte=detalle["cantidad_total"],
+            ).update(stock=F("stock") - detalle["cantidad_total"])
+            if not actualizado:
+                raise ValidationError(
+                    {
+                        "estado": (
+                            "Stock insuficiente o variante inactiva: "
+                            f"{detalle['variante__sku']}."
+                        )
+                    }
+                )
+
+    def _devolver_stock(self):
+        for detalle in self._detalles_por_variante():
+            VarianteProducto.objects.filter(pk=detalle["variante_id"]).update(
+                stock=F("stock") + detalle["cantidad_total"]
+            )
+
+    def actualizar_total(self):
+        expresion_subtotal = ExpressionWrapper(
+            F("cantidad") * F("precio_unitario"),
+            output_field=models.DecimalField(max_digits=14, decimal_places=2),
+        )
+        total = self.detalles.aggregate(total=Sum(expresion_subtotal))["total"]
+        self.total = total or Decimal("0.00")
+        type(self).objects.filter(pk=self.pk).update(total=self.total)
+
+    @transaction.atomic
+    def delete(self, *args, **kwargs):
+        pedido = type(self).objects.select_for_update().get(pk=self.pk)
+        if pedido.estado in self.ESTADOS_CON_STOCK:
+            pedido._devolver_stock()
+        return super(Pedido, pedido).delete(*args, **kwargs)
+
+
+class DetallePedido(models.Model):
+    pedido = models.ForeignKey(
+        Pedido,
+        on_delete=models.CASCADE,
+        related_name="detalles",
+    )
+    variante = models.ForeignKey(
+        VarianteProducto,
+        on_delete=models.PROTECT,
+        related_name="detalles_pedido",
+    )
+    cantidad = models.PositiveIntegerField()
+    precio_unitario = models.DecimalField(max_digits=12, decimal_places=2)
+
+    class Meta:
+        ordering = ("pk",)
+        verbose_name = "detalle de pedido"
+        verbose_name_plural = "detalles de pedido"
+        constraints = [
+            models.UniqueConstraint(
+                fields=("pedido", "variante"),
+                name="detalle_pedido_variante_unico",
+            ),
+            models.CheckConstraint(
+                condition=Q(cantidad__gt=0),
+                name="detalle_pedido_cantidad_positiva",
+            ),
+            models.CheckConstraint(
+                condition=Q(precio_unitario__gte=0),
+                name="detalle_pedido_precio_no_negativo",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.variante.sku} × {self.cantidad}"
+
+    @property
+    def subtotal(self):
+        return self.cantidad * self.precio_unitario
+
+    def save(self, *args, **kwargs):
+        with transaction.atomic():
+            if self.pedido_id:
+                pedido = Pedido.objects.select_for_update().get(pk=self.pedido_id)
+                if pedido.estado != Pedido.Estado.PENDIENTE:
+                    raise ValidationError(
+                        "Los detalles solo se pueden cambiar en pedidos pendientes."
+                    )
+
+            if self.pk:
+                original = type(self).objects.get(pk=self.pk)
+                if original.pedido_id != self.pedido_id:
+                    raise ValidationError("No se puede mover un detalle a otro pedido.")
+
+            super().save(*args, **kwargs)
+            self.pedido.actualizar_total()
+
+    def delete(self, *args, **kwargs):
+        with transaction.atomic():
+            pedido = Pedido.objects.select_for_update().get(pk=self.pedido_id)
+            if pedido.estado != Pedido.Estado.PENDIENTE:
+                raise ValidationError(
+                    "Los detalles solo se pueden borrar de pedidos pendientes."
+                )
+            resultado = super().delete(*args, **kwargs)
+            pedido.actualizar_total()
+            return resultado
+
+
+class Gasto(models.Model):
+    class Categoria(models.TextChoices):
+        COMPRA_MATERIAL = "compra_material", "Compra de material"
+        ENVIO = "envio", "Envío"
+        MARKETING = "marketing", "Marketing"
+        OTROS = "otros", "Otros"
+
+    concepto = models.CharField(max_length=160)
+    monto = models.DecimalField(max_digits=14, decimal_places=2)
+    fecha = models.DateField(default=timezone.localdate)
+    categoria = models.CharField(max_length=20, choices=Categoria.choices)
+    es_demo = models.BooleanField(default=False, editable=False)
+
+    class Meta:
+        ordering = ("-fecha", "-pk")
+        verbose_name = "gasto"
+        verbose_name_plural = "gastos"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(monto__gte=0),
+                name="gasto_monto_no_negativo",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.concepto} · {self.monto}"
+
+
+class MetaVentas(models.Model):
+    class Tipo(models.TextChoices):
+        DIARIA = "diaria", "Diaria"
+        MENSUAL = "mensual", "Mensual"
+
+    tipo = models.CharField(max_length=10, choices=Tipo.choices)
+    monto = models.DecimalField(max_digits=14, decimal_places=2)
+    fecha_inicio = models.DateField()
+    fecha_fin = models.DateField()
+    es_demo = models.BooleanField(default=False, editable=False)
+
+    class Meta:
+        ordering = ("-fecha_inicio", "tipo")
+        verbose_name = "meta de ventas"
+        verbose_name_plural = "metas de ventas"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(monto__gte=0),
+                name="meta_ventas_monto_no_negativo",
+            ),
+            models.CheckConstraint(
+                condition=Q(fecha_fin__gte=F("fecha_inicio")),
+                name="meta_ventas_rango_fechas_valido",
+            ),
+        ]
+
+    def __str__(self):
+        return f"Meta {self.get_tipo_display()} · {self.fecha_inicio}"
 
 
 class ProductoImagen(models.Model):

@@ -24,6 +24,7 @@ DEBUG = os.environ.get("DJANGO_DEBUG", "True").strip().lower() in {
     "yes",
     "on",
 }
+STOCK_MINIMO = int(os.environ.get("STOCK_MINIMO", "5"))
 
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY")
 if not SECRET_KEY:

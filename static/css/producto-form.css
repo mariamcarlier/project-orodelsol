@@ -7,7 +7,7 @@
 }
 
 .producto-form-shell {
-  width: min(100%, 940px);
+  width: min(100%, 1080px);
   margin: 0 auto;
 }
 
@@ -94,13 +94,72 @@
 }
 
 .producto-form {
-  padding: 32px 34px 0;
+  padding: 0;
+}
+
+.producto-form__layout {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr);
+  align-items: start;
+  gap: 20px;
+}
+
+.producto-form__main,
+.producto-form__sidebar {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+}
+
+.producto-form-card__body {
+  display: grid;
+  gap: 18px;
+  padding: 24px 28px 28px;
+}
+
+.producto-form__sidebar .producto-form-card__body {
+  padding: 22px 24px 24px;
 }
 
 .producto-form__grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 23px 22px;
+}
+
+.producto-form__grid--options {
+  align-items: start;
+}
+
+.producto-form__field--choices ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.producto-form__field--choices ul label {
+  display: inline-flex;
+  min-height: 38px;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 10px;
+  border: 1px solid #e5ddd2;
+  border-radius: var(--radius-full);
+  background: #fffefa;
+  color: var(--color-text-dark);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.producto-form__field--choices ul input {
+  width: 15px;
+  height: 15px;
+  min-height: 0;
+  margin: 0;
+  accent-color: var(--color-cacao);
 }
 
 .producto-form__field {
@@ -290,6 +349,14 @@
   background: #fcfaf6;
 }
 
+.producto-form-card--footer {
+  margin-top: 20px;
+}
+
+.producto-form-card--footer .producto-form__footer {
+  margin: 0;
+}
+
 .producto-form__footer > p {
   color: var(--color-text-muted);
   font-size: 11px;
@@ -383,6 +450,15 @@
   .producto-form__grid {
     grid-template-columns: 1fr;
     gap: 18px;
+  }
+
+  .producto-form__layout {
+    grid-template-columns: 1fr;
+  }
+
+  .producto-form-card__body,
+  .producto-form__sidebar .producto-form-card__body {
+    padding: 20px;
   }
 
   .producto-form__field--wide {

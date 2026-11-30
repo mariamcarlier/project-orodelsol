@@ -26,6 +26,11 @@ urlpatterns = [
     ),
     path("panel-admin/", views.admin_dashboard, name="admin_dashboard"),
     path(
+        "panel-admin/modulo/<str:seccion>/",
+        views.admin_module_placeholder,
+        name="admin_modulo",
+    ),
+    path(
         "panel-admin/<str:seccion>/",
         views.admin_section,
         name="admin_section",

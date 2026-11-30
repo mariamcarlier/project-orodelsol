@@ -1,0 +1,193 @@
+{% load dashboard_formatos %}
+
+<section class="pl-card" data-product-list>
+    <form method="get" action="{{ request.path }}" class="pl-filters">
+        <div class="pl-filter pl-filter--search">
+            <label class="pl-sr-only" for="pl-search">Buscar producto por nombre o código</label>
+            <input id="pl-search" name="q" type="search" value="{{ recurso.busqueda }}"
+                   placeholder="Buscar por nombre o código">
+        </div>
+        <div class="pl-filter">
+            <label class="pl-sr-only" for="pl-collection">Filtrar por colección</label>
+            <select id="pl-collection" name="coleccion">
+                <option value="">Todas las colecciones</option>
+                {% for coleccion in recurso.colecciones %}
+                    <option value="{{ coleccion.pk }}"{% if coleccion.pk == recurso.coleccion_seleccionada %} selected{% endif %}>
+                        {{ coleccion.nombre }}
+                    </option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="pl-filter">
+            <label class="pl-sr-only" for="pl-state">Filtrar por estado</label>
+            <select id="pl-state" name="estado">
+                <option value="">Todos los estados</option>
+                <option value="activo"{% if recurso.estado_seleccionado == "activo" %} selected{% endif %}>Activo</option>
+                <option value="borrador"{% if recurso.estado_seleccionado == "borrador" %} selected{% endif %}>Borrador</option>
+                <option value="inactivo"{% if recurso.estado_seleccionado == "inactivo" %} selected{% endif %}>Inactivo</option>
+            </select>
+        </div>
+        <button class="pl-button pl-button--search" type="submit">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <circle cx="10.8" cy="10.8" r="6.8"></circle>
+                <path d="m16 16 4.5 4.5"></path>
+            </svg>
+            Buscar
+        </button>
+    </form>
+
+    {% if recurso.bulk_field %}
+        <form method="post" id="bulk-productos" class="pl-bulk-toolbar" hidden>
+            {% csrf_token %}
+            <input type="hidden" name="recurso" value="productos">
+            <input type="hidden" name="accion" value="bulk">
+            <span class="pl-bulk-count" data-selection-count aria-live="polite">0 seleccionados</span>
+            <label class="pl-sr-only" for="pl-bulk-state">Cambiar estado de los seleccionados</label>
+            <select id="pl-bulk-state" name="estado" required>
+                <option value="" selected disabled>Cambiar estado</option>
+                <option value="1">Activar</option>
+                <option value="0">Desactivar</option>
+            </select>
+            <button class="pl-button pl-button--apply" type="submit">Aplicar</button>
+            <button class="pl-button pl-button--clear" type="button" data-clear-selection>
+                Cancelar selección
+            </button>
+        </form>
+    {% endif %}
+
+    <div class="pl-table-wrap" role="region" aria-label="Listado de productos" tabindex="0">
+        <table class="pl-table">
+            <thead>
+                <tr>
+                    <th class="pl-select-column">
+                        {% if recurso.bulk_field %}
+                            <input id="pl-select-all" type="checkbox"
+                                   aria-label="Seleccionar todos los productos de esta página">
+                        {% endif %}
+                    </th>
+                    <th scope="col">Producto</th>
+                    <th scope="col">Precio</th>
+                    <th scope="col">Personalizable</th>
+                    <th scope="col">Estado</th>
+                    <th scope="col">Acciones</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for fila in recurso.filas %}
+                    <tr class="pl-row">
+                        <td class="pl-select-column">
+                            {% if recurso.bulk_field %}
+                                <input class="pl-row-select" type="checkbox" name="registros"
+                                       value="{{ fila.objeto.pk }}" form="bulk-productos"
+                                       aria-label="Seleccionar {{ fila.objeto.nombre }}">
+                            {% endif %}
+                        </td>
+                        <td>
+                            <div class="pl-product">
+                                {% if fila.imagen_url %}
+                                    <img class="pl-product__image" src="{{ fila.imagen_url }}"
+                                         alt="Imagen de {{ fila.objeto.nombre }}" loading="lazy">
+                                {% else %}
+                                    <span class="pl-product__placeholder" aria-hidden="true">
+                                        <svg viewBox="0 0 24 24" focusable="false">
+                                            <path d="M4 5.5h16v13H4z"></path>
+                                            <circle cx="9" cy="10" r="1.5"></circle>
+                                            <path d="m5 17 4.2-4.1 2.8 2.5 2.3-2.1 4.7 3.7"></path>
+                                        </svg>
+                                    </span>
+                                {% endif %}
+                                <span class="pl-product__text">
+                                    <strong>{{ fila.objeto.nombre }}</strong>
+                                    <small>{{ fila.objeto.coleccion.nombre }}</small>
+                                </span>
+                            </div>
+                        </td>
+                        <td class="pl-price">{{ fila.objeto.precio|cop_valor }}</td>
+                        <td>
+                            {% if fila.objeto.personalizable %}
+                                <span class="pl-badge pl-badge--personalizable">Personalizable</span>
+                            {% else %}
+                                <span class="pl-muted" aria-label="No personalizable">—</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if fila.objeto.es_borrador %}
+                                <span class="pl-badge pl-badge--borrador">Borrador</span>
+                            {% elif fila.objeto.activo %}
+                                <span class="pl-badge pl-badge--activo">Activo</span>
+                            {% else %}
+                                <span class="pl-badge pl-badge--inactivo">Inactivo</span>
+                            {% endif %}
+                        </td>
+                        <td class="pl-row-actions">
+                            {% include "admin_custom/_resource_edit_action.html" with compacto=True %}
+                            {% if recurso.puede_borrar %}
+                                <details class="pl-action-menu">
+                                    <summary class="pl-icon-btn" aria-label="Más acciones para {{ fila.objeto.nombre }}"
+                                             title="Más acciones">
+                                        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                                            <circle cx="5" cy="12" r="1"></circle>
+                                            <circle cx="12" cy="12" r="1"></circle>
+                                            <circle cx="19" cy="12" r="1"></circle>
+                                        </svg>
+                                    </summary>
+                                    <div class="pl-action-menu__panel">
+                                        <form method="post"
+                                              onsubmit="return confirm('¿Seguro que quieres borrar este producto?');">
+                                            {% csrf_token %}
+                                            <input type="hidden" name="recurso" value="productos">
+                                            <input type="hidden" name="accion" value="delete">
+                                            <input type="hidden" name="registro" value="{{ fila.objeto.pk }}">
+                                            <button type="submit">Borrar</button>
+                                        </form>
+                                    </div>
+                                </details>
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% empty %}
+                    <tr>
+                        <td class="pl-empty" colspan="6">No hay productos que coincidan con estos filtros.</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <footer class="pl-card-footer">
+        <p class="pl-results-count">
+            Mostrando {{ recurso.inicio_pagina }}–{{ recurso.fin_pagina }} de {{ recurso.pagina.paginator.count }}
+        </p>
+        {% if recurso.pagina.paginator.num_pages > 1 %}
+            <nav class="pl-pagination" aria-label="Paginación de productos">
+                {% if recurso.pagina.has_previous %}
+                    <a class="pl-page-link pl-page-link--edge"
+                       href="?{% if recurso.paginacion_query %}{{ recurso.paginacion_query }}&amp;{% endif %}page={{ recurso.pagina.previous_page_number }}#registros">
+                        Anterior
+                    </a>
+                {% else %}
+                    <span class="pl-page-link pl-page-link--edge is-disabled" aria-disabled="true">Anterior</span>
+                {% endif %}
+                {% for numero in recurso.paginas %}
+                    {% if numero == "…" %}
+                        <span class="pl-page-ellipsis" aria-hidden="true">…</span>
+                    {% else %}
+                        <a class="pl-page-link{% if numero == recurso.pagina.number %} is-current{% endif %}"
+                           href="?{% if recurso.paginacion_query %}{{ recurso.paginacion_query }}&amp;{% endif %}page={{ numero }}#registros"
+                           {% if numero == recurso.pagina.number %}aria-current="page"{% endif %}>
+                            {{ numero }}
+                        </a>
+                    {% endif %}
+                {% endfor %}
+                {% if recurso.pagina.has_next %}
+                    <a class="pl-page-link pl-page-link--edge"
+                       href="?{% if recurso.paginacion_query %}{{ recurso.paginacion_query }}&amp;{% endif %}page={{ recurso.pagina.next_page_number }}#registros">
+                        Siguiente
+                    </a>
+                {% else %}
+                    <span class="pl-page-link pl-page-link--edge is-disabled" aria-disabled="true">Siguiente</span>
+                {% endif %}
+            </nav>
+        {% endif %}
+    </footer>
+</section>
