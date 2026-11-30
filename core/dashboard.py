@@ -459,8 +459,8 @@ RECURSOS = (
         "create_form": AdministrarUsuarioCreacionForm,
         "edit_form": AdministrarUsuarioForm,
         "columns": (
-            ("Usuario", "username"),
             ("Nombre", "first_name"),
+            ("Apellido", "last_name"),
             ("Correo", "email"),
             ("Rol", "rol"),
             ("Personal", "is_staff"),
@@ -603,7 +603,7 @@ RECURSOS = (
             ("Versión", "version_display"),
             ("Archivo", "archivo_enlace"),
             ("Vigente", "activa"),
-            ("Subido por", "subido_por__username"),
+            ("Subido por", "subido_por__email"),
             ("Fecha creación", "creado_en_display"),
         ),
         "search_fields": ("nombre__icontains", "tipo__icontains"),

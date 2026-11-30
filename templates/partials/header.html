@@ -45,7 +45,7 @@
         <span class="sidebar__label">Mi cuenta</span>
         {% if request.user.is_authenticated %}
           <p class="sidebar__user">
-            Hola, <strong>{{ request.user.first_name|default:request.user.username }}</strong>
+            Hola, <strong>{{ request.user.first_name|default:request.user.email|default:request.user.username }}</strong>
           </p>
           <a class="sidebar__link" href="{% url 'usuarios:perfil' %}">Mi perfil</a>
           {% if request.user.is_staff %}
@@ -108,7 +108,7 @@
       <div class="header__right">
         {% if request.user.is_authenticated %}
           <span class="header__user-name">
-            Hola, {{ request.user.first_name|default:request.user.username }}
+            Hola, {{ request.user.first_name|default:request.user.email|default:request.user.username }}
           </span>
           <a href="{% url 'usuarios:perfil' %}" class="header__icon" aria-label="Mi cuenta">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
