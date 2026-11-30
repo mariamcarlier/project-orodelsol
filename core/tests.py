@@ -12,7 +12,7 @@ from django.urls import reverse
 from configuracion.models import Idioma, Impuesto, Moneda, ParametroGeneral
 
 from .dashboard import RECURSOS, construir_menu, construir_migas
-from .models import Coleccion, Producto
+from .models import Categoria, Coleccion, Material, Producto, Talla, VarianteProducto
 
 
 class InicioCatalogoTests(TestCase):
@@ -188,6 +188,31 @@ class CatalogoPublicoTests(TestCase):
         self.assertNotContains(respuesta_por_nombre, "Aro clásico")
         self.assertEqual(respuesta_por_coleccion.context["total_productos"], 2)
 
+    def test_catalogo_busca_por_categoria(self):
+        from .models import Categoria
+
+        anillos = Categoria.objects.create(nombre="Anillos")
+        aretes = Categoria.objects.create(nombre="Aretes")
+        Producto.objects.create(
+            coleccion=self.coleccion,
+            categoria=anillos,
+            nombre="Diseño uno",
+            precio="1250000.00",
+        )
+        Producto.objects.create(
+            coleccion=self.coleccion,
+            categoria=aretes,
+            nombre="Diseño dos",
+            precio="750000.00",
+        )
+
+        respuesta = self.client.get(reverse("core:catalogo"), {"q": "Anillos"})
+
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertContains(respuesta, "Diseño uno")
+        self.assertNotContains(respuesta, "Diseño dos")
+        self.assertEqual(respuesta.context["total_productos"], 1)
+
     def test_catalogo_pagina_resultados(self):
         for numero in range(13):
             Producto.objects.create(
@@ -216,6 +241,99 @@ class PanelAdministracionTests(TestCase):
         )
         self.client.force_login(usuario)
 
+    def test_listado_productos_filtra_por_nombre_coleccion_y_estado(self):
+        coleccion = Coleccion.objects.create(nombre="Colección filtrada")
+        otra_coleccion = Coleccion.objects.create(nombre="Otra colección")
+        activo = Producto.objects.create(
+            coleccion=coleccion,
+            nombre="Anillo Activo",
+            precio="480000.00",
+            imagen_url="https://example.com/anillo.jpg",
+            personalizable=True,
+        )
+        borrador = Producto.objects.create(
+            coleccion=coleccion,
+            nombre="Anillo Borrador",
+            precio="320000.00",
+            activo=True,
+            es_borrador=True,
+        )
+        Producto.objects.create(
+            coleccion=coleccion,
+            nombre="Anillo Inactivo",
+            precio="210000.00",
+            activo=False,
+        )
+        Producto.objects.create(
+            coleccion=otra_coleccion,
+            nombre="Anillo de otra colección",
+            precio="100000.00",
+        )
+        url = reverse("core:admin_section", kwargs={"seccion": "productos"})
+
+        respuesta = self.client.get(
+            url,
+            {
+                "q": "Anillo",
+                "coleccion": coleccion.pk,
+                "estado": "borrador",
+            },
+        )
+
+        self.assertEqual(respuesta.status_code, 200)
+        recurso = respuesta.context["recurso"]
+        self.assertEqual(recurso["pagina"].paginator.count, 1)
+        self.assertEqual(recurso["coleccion_seleccionada"], coleccion.pk)
+        self.assertEqual(recurso["estado_seleccionado"], "borrador")
+        self.assertEqual(recurso["filas"][0]["objeto"], borrador)
+        self.assertContains(respuesta, "Anillo Borrador")
+        self.assertNotContains(respuesta, "Anillo Activo")
+
+        respuesta_activo = self.client.get(
+            url,
+            {"q": "Anillo", "coleccion": coleccion.pk, "estado": "activo"},
+        )
+
+        self.assertContains(respuesta_activo, "Anillo Activo")
+        self.assertContains(respuesta_activo, "$ 480.000")
+        self.assertContains(respuesta_activo, "pl-badge--activo")
+        self.assertEqual(respuesta_activo.context["recurso"]["filas"][0]["imagen_url"],
+                         "https://example.com/anillo.jpg")
+
+    def test_paginacion_de_productos_conserva_filtros(self):
+        coleccion = Coleccion.objects.create(nombre="Colección paginada")
+        Producto.objects.bulk_create(
+            [
+                Producto(
+                    coleccion=coleccion,
+                    codigo=f"PG-{numero:03d}",
+                    nombre=f"Anillo {numero:02d}",
+                    precio="100000.00",
+                )
+                for numero in range(26)
+            ]
+        )
+        url = reverse("core:admin_section", kwargs={"seccion": "productos"})
+
+        respuesta = self.client.get(
+            url,
+            {
+                "q": "Anillo",
+                "coleccion": coleccion.pk,
+                "estado": "activo",
+                "page": 2,
+            },
+        )
+
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertEqual(respuesta.context["recurso"]["inicio_pagina"], 26)
+        self.assertEqual(respuesta.context["recurso"]["fin_pagina"], 26)
+        self.assertContains(respuesta, "Mostrando 26–26 de 26")
+        self.assertContains(
+            respuesta,
+            f"?q=Anillo&amp;coleccion={coleccion.pk}&amp;estado=activo&amp;page=1#registros",
+        )
+
     def test_desactivar_producto_desde_seleccion_masiva(self):
         coleccion = Coleccion.objects.create(nombre="Colección masiva")
         producto = Producto.objects.create(
@@ -228,6 +346,8 @@ class PanelAdministracionTests(TestCase):
 
         listado = self.client.get(url)
         self.assertContains(listado, 'id="bulk-productos"')
+        self.assertContains(listado, 'id="pl-select-all"')
+        self.assertContains(listado, "data-selection-count")
         self.assertContains(listado, f'value="{producto.pk}"')
         self.assertContains(listado, 'form="bulk-productos"')
 
@@ -368,28 +488,247 @@ class PanelAdministracionTests(TestCase):
         self.assertEqual(nuevo_usuario.rol, "MAYORISTA")
         self.assertTrue(nuevo_usuario.check_password("StrongPass123!"))
 
-    def test_resumen_enlaza_a_las_paginas_de_recursos(self):
+    def test_dashboard_muestra_los_modulos_y_el_grupo_de_administracion(self):
         response = self.client.get(reverse("core:admin_dashboard"))
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Saltar al contenido principal")
-        # El acceso al perfil vive ahora en el menú de la cuenta, con el nombre real.
+        self.assertContains(response, "Tienda")
+        self.assertContains(response, "Administración")
+        self.assertContains(response, "Dashboard")
         self.assertContains(
             response,
             '<span class="sidebar-user__name">Admin</span>',
             html=True,
         )
         self.assertContains(response, f'href="{reverse("usuarios:perfil")}"')
-        for recurso in RECURSOS:
-            with self.subTest(recurso=recurso["key"]):
-                self.assertContains(
-                    response,
-                    reverse(
-                        "core:admin_section",
-                        kwargs={"seccion": recurso["key"]},
-                    ),
-                )
-                self.assertContains(response, recurso["description"])
+        for modulo in ("productos", "colecciones", "categorias"):
+            self.assertContains(
+                response,
+                reverse("core:admin_section", kwargs={"seccion": modulo}),
+            )
+        for modulo in ("inventario", "pedidos", "clientes", "reportes"):
+            self.assertContains(
+                response,
+                reverse("core:admin_modulo", kwargs={"seccion": modulo}),
+            )
+
+    def test_dashboard_calcula_clientes_y_stock_desde_la_base_de_datos(self):
+        get_user_model().objects.create_user(
+            username="cliente_activo",
+            password="password123",
+            email="cliente-activo@example.com",
+            rol="CLIENTE",
+            is_active=True,
+        )
+        get_user_model().objects.create_user(
+            username="cliente_inactivo",
+            password="password123",
+            email="cliente-inactivo@example.com",
+            rol="CLIENTE",
+            is_active=False,
+        )
+        administrador = get_user_model().objects.create_user(
+            username="administrador_por_grupo",
+            password="password123",
+            email="admin-grupo-stats@example.com",
+            rol="CLIENTE",
+        )
+        administrador.groups.add(Group.objects.create(name="Administrador"))
+        coleccion = Coleccion.objects.create(nombre="Colección de estadísticas")
+        producto = Producto.objects.create(
+            coleccion=coleccion,
+            nombre="Anillo para estadísticas",
+            precio="100000.00",
+        )
+        talla = Talla.objects.create(talla_us="7.0")
+        talla_inactiva = Talla.objects.create(talla_us="8.0")
+        material = Material.objects.create(nombre="Oro para estadísticas")
+        VarianteProducto.objects.create(
+            producto=producto,
+            talla=talla_inactiva,
+            material=material,
+            sku="STATS-ACTIVA",
+            stock=4,
+            activa=True,
+        )
+        VarianteProducto.objects.create(
+            producto=producto,
+            talla=talla,
+            material=material,
+            sku="STATS-INACTIVA",
+            stock=1,
+            activa=False,
+        )
+
+        response = self.client.get(reverse("core:admin_dashboard"))
+
+        self.assertEqual(response.status_code, 200)
+        estadisticas = response.context["estadisticas"]
+        self.assertEqual(estadisticas["clientes"], 1)
+        self.assertEqual(estadisticas["productos_publicados"], 1)
+        self.assertEqual(estadisticas["colecciones_activas"], 1)
+        self.assertEqual(estadisticas["stock_bajo"], 1)
+        self.assertEqual(estadisticas["unidades_stock"], 4)
+        self.assertEqual(estadisticas["ventas_mes"], Decimal("0.00"))
+        self.assertContains(response, "Aún no hay ventas")
+        self.assertNotContains(response, "TODO")
+        self.assertContains(response, "Catálogo actual:")
+
+    def test_modulo_categorias_usa_el_crud_y_marca_el_menu_activo(self):
+        url = reverse("core:admin_section", kwargs={"seccion": "categorias"})
+        Categoria.objects.create(nombre="Anillos")
+
+        response = self.client.get(url)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, "admin_custom/section.html")
+        self.assertContains(response, "Lista de categorías")
+        self.assertContains(response, "Buscar categoría")
+        self.assertContains(response, "Nueva categoría")
+        self.assertContains(response, "categories-dialog--delete")
+        self.assertContains(response, "Editar categoría")
+        self.assertContains(response, "data-character-counter")
+        self.assertContains(response, "Si la desactivas, dejará de mostrarse en la tienda.")
+        self.assertContains(response, 'role="switch"')
+        self.assertContains(response, 'aria-checked="true"')
+        self.assertContains(response, "Guardar cambios")
+        self.assertContains(response, f'href="{url}" aria-current="page"')
+
+    def test_categoria_se_puede_crear_y_editar_desde_el_panel(self):
+        url = reverse("core:admin_section", kwargs={"seccion": "categorias"})
+        response = self.client.post(
+            url,
+            {
+                "recurso": "categorias",
+                "accion": "create",
+                "categorias-nuevo-nombre": "Anillos",
+                "categorias-nuevo-descripcion": "Compromiso y alianzas",
+                "categorias-nuevo-activa": "on",
+            },
+        )
+        self.assertRedirects(response, f"{url}#registros")
+        categoria = Categoria.objects.get(nombre="Anillos")
+
+        response = self.client.post(
+            url,
+            {
+                "recurso": "categorias",
+                "accion": "edit",
+                "registro": categoria.pk,
+                f"categorias-{categoria.pk}-nombre": "Anillos finos",
+                f"categorias-{categoria.pk}-descripcion": "Piezas especiales",
+                f"categorias-{categoria.pk}-activa": "",
+            },
+        )
+        self.assertRedirects(response, f"{url}#registros")
+        categoria.refresh_from_db()
+        self.assertEqual(categoria.nombre, "Anillos finos")
+        self.assertEqual(categoria.descripcion, "Piezas especiales")
+        self.assertFalse(categoria.activa)
+
+    def test_categoria_con_nombre_invalido_reabre_edicion_y_marca_error_accesible(self):
+        categoria = Categoria.objects.create(nombre="Anillos")
+        url = reverse("core:admin_section", kwargs={"seccion": "categorias"})
+
+        response = self.client.post(
+            url,
+            {
+                "recurso": "categorias",
+                "accion": "edit",
+                "registro": categoria.pk,
+                f"categorias-{categoria.pk}-nombre": "",
+                f"categorias-{categoria.pk}-descripcion": "",
+                f"categorias-{categoria.pk}-activa": "on",
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "data-dashboard-dialog-autoshow")
+        self.assertContains(response, 'aria-invalid="true"')
+        self.assertContains(response, "Este campo es obligatorio.")
+
+    def test_categoria_se_puede_eliminar_si_no_tiene_productos(self):
+        categoria = Categoria.objects.create(nombre="Pulseras")
+        url = reverse("core:admin_section", kwargs={"seccion": "categorias"})
+
+        response = self.client.post(
+            url,
+            {
+                "recurso": "categorias",
+                "accion": "delete",
+                "registro": categoria.pk,
+            },
+        )
+
+        self.assertRedirects(response, f"{url}#registros")
+        self.assertFalse(Categoria.objects.filter(pk=categoria.pk).exists())
+
+    def test_categoria_con_productos_no_se_puede_eliminar(self):
+        categoria = Categoria.objects.create(nombre="Aretes")
+        coleccion = Coleccion.objects.create(nombre="Colección de aretes")
+        producto = Producto.objects.create(
+            categoria=categoria,
+            coleccion=coleccion,
+            nombre="Arete dorado",
+            precio="100000.00",
+        )
+        url = reverse("core:admin_section", kwargs={"seccion": "categorias"})
+
+        response = self.client.post(
+            url,
+            {
+                "recurso": "categorias",
+                "accion": "delete",
+                "registro": categoria.pk,
+            },
+            follow=True,
+        )
+
+        self.assertContains(
+            response,
+            "No se puede eliminar una categoría que tiene productos.",
+        )
+        categoria.refresh_from_db()
+        self.assertEqual(producto.categoria_id, categoria.pk)
+
+    def test_grupo_administrador_puede_abrir_el_panel_sin_is_staff(self):
+        grupo = Group.objects.create(name="Administrador")
+        usuario = get_user_model().objects.create_user(
+            username="admin_grupo",
+            password="password123",
+            email="admin-grupo@example.com",
+        )
+        usuario.groups.add(grupo)
+        self.client.force_login(usuario)
+
+        response = self.client.get(reverse("core:admin_dashboard"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Administración")
+        self.assertContains(response, "Panel de administrador")
+        response = self.client.get(
+            reverse(
+                "core:admin_modulo",
+                kwargs={"seccion": "panel-administrador"},
+            )
+        )
+        self.assertEqual(response.status_code, 200)
+
+    def test_usuario_sin_rol_administrador_no_puede_abrir_modulos_del_panel(self):
+        usuario = get_user_model().objects.create_user(
+            username="usuario_sin_acceso",
+            password="password123",
+            email="usuario@example.com",
+        )
+        self.client.force_login(usuario)
+
+        response = self.client.get(
+            reverse("core:admin_modulo", kwargs={"seccion": "categorias"})
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("/admin/login/", response.url)
 
     def test_seccion_actual_se_marca_como_pagina_activa(self):
         response = self.client.get(
@@ -791,54 +1130,57 @@ class MenuLateralTests(TestCase):
     def claves(self, entradas):
         return [entrada["recurso"]["key"] for entrada in entradas]
 
-    def test_configuracion_aparece_agrupada_y_ordenada(self):
+    def claves_panel(self, entradas):
+        return [entrada["key"] for entrada in entradas]
+
+    def test_navegacion_muestra_grupos_y_modulos_en_el_orden_previsto(self):
         response = self.client.get(reverse("core:admin_dashboard"))
 
-        menu = response.context["menu_lateral"]
-        self.assertEqual(len(menu["grupos"]), 1)
-        grupo = menu["grupos"][0]
-        self.assertEqual(grupo["title"], "Configuración")
-        self.assertEqual(self.claves(grupo["items"]), self.CLAVES_CONFIGURACION)
-        self.assertEqual(self.claves(menu["sueltos"]), self.CLAVES_SUELTAS)
-        self.assertContains(response, "<summary>")
+        menu = response.context["menu_panel"]
+        self.assertEqual(
+            self.claves_panel(menu["tienda"]),
+            [
+                "dashboard",
+                "productos",
+                "categorias",
+                "colecciones",
+                "inventario",
+                "pedidos",
+                "clientes",
+                "reportes",
+            ],
+        )
+        self.assertEqual(
+            self.claves_panel(menu["administracion"]),
+            ["panel-administrador", "usuarios", "configuracion"],
+        )
+        self.assertContains(response, "Tienda")
+        self.assertContains(response, "Administración")
 
-    def test_grupo_cerrado_en_el_resumen(self):
-        response = self.client.get(reverse("core:admin_dashboard"))
-
-        self.assertFalse(response.context["menu_lateral"]["grupos"][0]["abierto"])
-        self.assertContains(response, "<details>")
-        self.assertNotContains(response, "<details open>")
-
-    def test_grupo_se_abre_al_visitar_un_submodulo(self):
+    def test_configuracion_se_marca_activa_en_sus_secciones(self):
         for clave in self.CLAVES_CONFIGURACION:
             with self.subTest(seccion=clave):
                 response = self.client.get(self.url_seccion(clave))
+                config = next(
+                    item
+                    for item in response.context["menu_panel"]["administracion"]
+                    if item["key"] == "configuracion"
+                )
+                self.assertTrue(config["activo"])
 
-                self.assertTrue(response.context["menu_lateral"]["grupos"][0]["abierto"])
-                self.assertContains(response, "<details open>")
-
-    def test_submodulo_activo_se_identifica_correctamente(self):
-        response = self.client.get(self.url_seccion("monedas"))
-
-        grupo = response.context["menu_lateral"]["grupos"][0]
-        activos = [e["recurso"]["key"] for e in grupo["items"] if e["activo"]]
-        self.assertEqual(activos, ["monedas"])
-        self.assertFalse(any(e["activo"] for e in response.context["menu_lateral"]["sueltos"]))
-
-        enlace_activo = f'href="{self.url_seccion("monedas")}" aria-current="page"'
-        self.assertContains(response, enlace_activo, count=1)
-        self.assertNotContains(
-            response, f'href="{self.url_seccion("impuestos")}" aria-current="page"'
-        )
-
-    def test_recurso_suelto_activo_no_abre_el_grupo(self):
+    def test_modulo_de_tienda_se_marca_activo(self):
         response = self.client.get(self.url_seccion("productos"))
+        productos = next(
+            item
+            for item in response.context["menu_panel"]["tienda"]
+            if item["key"] == "productos"
+        )
+        self.assertTrue(productos["activo"])
 
-        menu = response.context["menu_lateral"]
-        activos = [e["recurso"]["key"] for e in menu["sueltos"] if e["activo"]]
-        self.assertEqual(activos, ["productos"])
-        self.assertFalse(menu["grupos"][0]["abierto"])
-        self.assertNotContains(response, "<details open>")
+        self.assertContains(
+            response,
+            f'href="{self.url_seccion("productos")}" aria-current="page"',
+        )
 
     def test_permisos_filtran_los_submodulos_visibles(self):
         usuario = self.crear_staff("solo_impuestos", "111", ["view_impuesto"])
@@ -849,18 +1191,20 @@ class MenuLateralTests(TestCase):
         menu = response.context["menu_lateral"]
         self.assertEqual(self.claves(menu["grupos"][0]["items"]), ["impuestos"])
         self.assertEqual(menu["sueltos"], [])
-        self.assertNotContains(response, self.url_seccion("monedas"))
+        config = response.context["menu_panel"]["administracion"][-1]
+        self.assertEqual(config["url"], self.url_seccion("impuestos"))
 
-    def test_grupo_no_aparece_si_no_hay_permiso_sobre_sus_submodulos(self):
+    def test_administracion_aparece_para_staff_aunque_tenga_permisos_limitados(self):
         usuario = self.crear_staff("solo_productos", "222", ["view_producto"])
         self.client.force_login(usuario)
 
         response = self.client.get(reverse("core:admin_dashboard"))
 
-        menu = response.context["menu_lateral"]
-        self.assertEqual(menu["grupos"], [])
-        self.assertEqual(self.claves(menu["sueltos"]), ["productos"])
-        self.assertNotContains(response, "menu-group")
+        self.assertContains(response, "Administración")
+        self.assertEqual(
+            self.claves_panel(response.context["menu_panel"]["administracion"]),
+            ["panel-administrador"],
+        )
 
     def test_el_servidor_sigue_bloqueando_submodulos_sin_permiso(self):
         usuario = self.crear_staff("solo_impuestos_2", "333", ["view_impuesto"])
@@ -870,26 +1214,27 @@ class MenuLateralTests(TestCase):
 
         self.assertEqual(response.status_code, 403)
 
-    def test_costos_envio_conserva_ruta_e_icono(self):
+    def test_configuracion_conserva_su_acceso_desde_el_menu(self):
         recurso = next(r for r in RECURSOS if r["key"] == "costos_envio")
         self.assertEqual(recurso["icon"], "bxs-truck")
 
         response = self.client.get(reverse("core:admin_dashboard"))
 
-        self.assertContains(response, f'href="{self.url_seccion("costos_envio")}"')
-        self.assertContains(response, "bxs-truck")
-        self.assertNotContains(response, "bx-truck")
+        self.assertContains(
+            response,
+            f'href="{reverse("core:admin_section", kwargs={"seccion": "costos_envio"})}"',
+        )
+        self.assertEqual(self.client.get(self.url_seccion("costos_envio")).status_code, 200)
 
     def test_el_resto_del_menu_sigue_funcionando(self):
         response = self.client.get(reverse("core:admin_dashboard"))
 
         for clave in self.CLAVES_SUELTAS:
             with self.subTest(recurso=clave):
-                self.assertContains(response, f'href="{self.url_seccion(clave)}"')
                 self.assertEqual(
                     self.client.get(self.url_seccion(clave)).status_code, 200
                 )
-        self.assertContains(response, "Resumen")
+        self.assertContains(response, "Dashboard")
         self.assertContains(response, "Ver tienda", count=1)
 
     def test_construir_menu_ignora_recursos_sin_grupo_conocido(self):

@@ -1,0 +1,96 @@
+<section class="categories-card" data-category-list>
+    <form method="get" action="{{ request.path }}" class="categories-filters">
+        <div class="categories-search">
+            <label class="pl-sr-only" for="category-search">Buscar categoría por nombre</label>
+            {% if recurso.estado_seleccionado %}
+                <input type="hidden" name="estado" value="{{ recurso.estado_seleccionado }}">
+            {% endif %}
+            <input id="category-search" name="q" type="search" value="{{ recurso.busqueda }}"
+                   placeholder="Buscar categoría">
+        </div>
+    </form>
+
+    <div class="categories-table-wrap" role="region" aria-label="Listado de categorías" tabindex="0">
+        <table class="categories-table">
+            <thead>
+                <tr>
+                    <th scope="col">Nombre</th>
+                    <th scope="col">Descripción</th>
+                    <th scope="col">Productos</th>
+                    <th scope="col">Estado</th>
+                    <th scope="col">Acciones</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for fila in recurso.filas %}
+                    <tr>
+                        <td>
+                            <strong class="categories-name">{{ fila.objeto.nombre }}</strong>
+                        </td>
+                        <td>
+                            {% if fila.objeto.descripcion %}
+                                {{ fila.objeto.descripcion }}
+                            {% else %}
+                                <span class="categories-muted">Sin descripción</span>
+                            {% endif %}
+                        </td>
+                        <td>{{ fila.objeto.productos.count }}</td>
+                        <td>
+                            {% if fila.objeto.activa %}
+                                <span class="categories-status is-active">Activa</span>
+                            {% else %}
+                                <span class="categories-status is-inactive">Inactiva</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <div class="categories-actions">
+                                {% include "admin_custom/_resource_edit_action.html" with compacto=False %}
+                                {% if recurso.puede_borrar %}
+                                    {% if fila.objeto.productos.count %}
+                                        <button type="button" class="categories-action categories-action--delete is-disabled"
+                                                disabled title="No se puede eliminar una categoría con productos">
+                                            Eliminar
+                                        </button>
+                                    {% else %}
+                                        <button type="button" class="categories-action categories-action--delete"
+                                                data-dashboard-dialog-open="categoria-delete-{{ fila.objeto.pk }}">
+                                            Eliminar
+                                        </button>
+                                        <dialog class="dashboard-dialog categories-dialog categories-dialog--delete"
+                                                id="categoria-delete-{{ fila.objeto.pk }}"
+                                                aria-labelledby="categoria-delete-title-{{ fila.objeto.pk }}">
+                                            <div class="categories-delete__icon" aria-hidden="true">!</div>
+                                            <h2 id="categoria-delete-title-{{ fila.objeto.pk }}">¿Eliminar «{{ fila.objeto.nombre }}»?</h2>
+                                            <p>Esta acción no se puede deshacer. La categoría no tiene productos asociados.</p>
+                                            <form method="post" class="categories-delete__actions">
+                                                {% csrf_token %}
+                                                <input type="hidden" name="recurso" value="categorias">
+                                                <input type="hidden" name="accion" value="delete">
+                                                <input type="hidden" name="registro" value="{{ fila.objeto.pk }}">
+                                                <button type="button" class="categories-button categories-button--secondary" data-dashboard-dialog-close>Cancelar</button>
+                                                <button type="submit" class="categories-button categories-button--danger">Eliminar</button>
+                                            </form>
+                                        </dialog>
+                                    {% endif %}
+                                {% endif %}
+                            </div>
+                        </td>
+                    </tr>
+                {% empty %}
+                    <tr>
+                        <td colspan="5" class="categories-empty">No hay categorías que coincidan con estos filtros.</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <footer class="categories-footer">
+        <p>
+            Mostrando {{ recurso.inicio_pagina }}–{{ recurso.fin_pagina }} de {{ recurso.pagina.paginator.count }}
+        </p>
+        <p>
+            Solo se pueden eliminar categorías sin productos.
+        </p>
+    </footer>
+</section>

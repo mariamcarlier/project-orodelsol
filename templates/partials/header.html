@@ -184,8 +184,9 @@
           <h3 class="search-dialog__section-title" id="searchSpotlightTitle">Descubre nuestras joyas</h3>
           <div class="search-spotlight__grid">
             {% for producto in productos|default:""|slice:":4" %}
+              {% with nombre=producto.nombre|cut:"[DEMO] " %}
               <button class="search-spotlight__card" type="button"
-                      data-search-suggestion="{{ producto.nombre }}">
+                      data-search-suggestion="{{ nombre }}">
                 {% with imagen=producto.imagen_catalogo %}
                 {% if imagen %}
                   <img src="{{ imagen }}"
@@ -195,8 +196,9 @@
                   <img src="{% static 'img/coleccion-almadorada.webp' %}" alt="" loading="lazy">
                 {% endif %}
                 {% endwith %}
-                <span>{{ producto.nombre }}</span>
+                <span>{{ nombre }}</span>
               </button>
+              {% endwith %}
             {% empty %}
               <p class="search-spotlight__empty">Pronto encontrarás nuevas joyas para descubrir.</p>
             {% endfor %}

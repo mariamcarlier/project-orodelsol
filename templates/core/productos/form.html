@@ -22,48 +22,199 @@
       <p class="body-text">Completa la información para mantener tu catálogo cuidado y actualizado.</p>
     </header>
 
-    <div class="producto-form-card">
-      <div class="producto-form-card__top">
-        <div>
-          <span class="producto-form-card__eyebrow">Ficha de producto</span>
-          <h2>Información general</h2>
+    {% if form.non_field_errors %}
+      <div class="producto-form-errors" role="alert">{{ form.non_field_errors }}</div>
+    {% endif %}
+
+    <form method="post" class="producto-form" novalidate>
+      {% csrf_token %}
+      <div class="producto-form__layout">
+        <div class="producto-form__main">
+          <section class="producto-form-card producto-form-card--basic">
+            <div class="producto-form-card__top">
+              <div>
+                <span class="producto-form-card__eyebrow">Ficha de producto</span>
+                <h2>Información básica</h2>
+              </div>
+            </div>
+            <div class="producto-form-card__body">
+              <div class="producto-form__grid">
+                {% if form.nombre %}
+                  <div class="producto-form__field{% if form.nombre.errors %} is-invalid{% endif %}">
+                    <label class="producto-form__label" for="{{ form.nombre.id_for_label }}">{{ form.nombre.label }}{% if form.nombre.field.required %}<span class="producto-form__required" aria-label="obligatorio">*</span>{% endif %}</label>
+                    {{ form.nombre }}
+                    {% if form.nombre.help_text %}<span class="producto-form__help">{{ form.nombre.help_text|striptags }}</span>{% endif %}
+                    {% for error in form.nombre.errors %}<span class="producto-form__error">{{ error }}</span>{% endfor %}
+                  </div>
+                {% endif %}
+
+                {% if form.coleccion %}
+                  <div class="producto-form__field{% if form.coleccion.errors %} is-invalid{% endif %}">
+                    <label class="producto-form__label" for="{{ form.coleccion.id_for_label }}">{{ form.coleccion.label }}{% if form.coleccion.field.required %}<span class="producto-form__required" aria-label="obligatorio">*</span>{% endif %}</label>
+                    {{ form.coleccion }}
+                    {% if form.coleccion.help_text %}<span class="producto-form__help">{{ form.coleccion.help_text|striptags }}</span>{% endif %}
+                    {% for error in form.coleccion.errors %}<span class="producto-form__error">{{ error }}</span>{% endfor %}
+                  </div>
+                {% endif %}
+
+                {% if form.codigo %}
+                  <div class="producto-form__field{% if form.codigo.errors %} is-invalid{% endif %}">
+                    <label class="producto-form__label" for="{{ form.codigo.id_for_label }}">{{ form.codigo.label }}{% if form.codigo.field.required %}<span class="producto-form__required" aria-label="obligatorio">*</span>{% endif %}</label>
+                    {{ form.codigo }}
+                    {% if form.codigo.help_text %}<span class="producto-form__help">{{ form.codigo.help_text|striptags }}</span>{% endif %}
+                    {% for error in form.codigo.errors %}<span class="producto-form__error">{{ error }}</span>{% endfor %}
+                  </div>
+                {% endif %}
+
+                {% if form.detalle %}
+                  <div class="producto-form__field{% if form.detalle.errors %} is-invalid{% endif %}">
+                    <label class="producto-form__label" for="{{ form.detalle.id_for_label }}">{{ form.detalle.label }}{% if form.detalle.field.required %}<span class="producto-form__required" aria-label="obligatorio">*</span>{% endif %}</label>
+                    {{ form.detalle }}
+                    {% if form.detalle.help_text %}<span class="producto-form__help">{{ form.detalle.help_text|striptags }}</span>{% endif %}
+                    {% for error in form.detalle.errors %}<span class="producto-form__error">{{ error }}</span>{% endfor %}
+                  </div>
+                {% endif %}
+
+                {% if form.descripcion %}
+                  <div class="producto-form__field producto-form__field--wide{% if form.descripcion.errors %} is-invalid{% endif %}">
+                    <label class="producto-form__label" for="{{ form.descripcion.id_for_label }}">{{ form.descripcion.label }}{% if form.descripcion.field.required %}<span class="producto-form__required" aria-label="obligatorio">*</span>{% endif %}</label>
+                    {{ form.descripcion }}
+                    {% if form.descripcion.help_text %}<span class="producto-form__help">{{ form.descripcion.help_text|striptags }}</span>{% endif %}
+                    {% for error in form.descripcion.errors %}<span class="producto-form__error">{{ error }}</span>{% endfor %}
+                  </div>
+                {% endif %}
+              </div>
+            </div>
+          </section>
+
+          <section class="producto-form-card">
+            <div class="producto-form-card__top">
+              <div>
+                <span class="producto-form-card__eyebrow">Variantes</span>
+                <h2>Opciones disponibles</h2>
+              </div>
+            </div>
+            <div class="producto-form-card__body">
+              <div class="producto-form__grid producto-form__grid--options">
+                {% if form.tallas %}
+                  <div class="producto-form__field producto-form__field--choices{% if form.tallas.errors %} is-invalid{% endif %}">
+                    <span class="producto-form__label">{{ form.tallas.label }}</span>
+                    {{ form.tallas }}
+                    {% if form.tallas.help_text %}<span class="producto-form__help">{{ form.tallas.help_text|striptags }}</span>{% endif %}
+                    {% for error in form.tallas.errors %}<span class="producto-form__error">{{ error }}</span>{% endfor %}
+                  </div>
+                {% endif %}
+
+                {% if form.materiales %}
+                  <div class="producto-form__field producto-form__field--choices{% if form.materiales.errors %} is-invalid{% endif %}">
+                    <span class="producto-form__label">{{ form.materiales.label }}</span>
+                    {{ form.materiales }}
+                    {% if form.materiales.help_text %}<span class="producto-form__help">{{ form.materiales.help_text|striptags }}</span>{% endif %}
+                    {% for error in form.materiales.errors %}<span class="producto-form__error">{{ error }}</span>{% endfor %}
+                  </div>
+                {% endif %}
+
+                {% if form.personalizable %}
+                  <div class="producto-form__field producto-form__field--toggle">
+                    <label class="producto-form__toggle" for="{{ form.personalizable.id_for_label }}">
+                      {{ form.personalizable }}
+                      <span class="producto-form__toggle-ui" aria-hidden="true"></span>
+                      <span class="producto-form__toggle-copy">
+                        <span class="producto-form__label">{{ form.personalizable.label }}</span>
+                        <span class="producto-form__help">{{ form.personalizable.help_text|default:"Activa esta opción para mostrarla en el catálogo."|striptags }}</span>
+                      </span>
+                    </label>
+                    {% for error in form.personalizable.errors %}<span class="producto-form__error">{{ error }}</span>{% endfor %}
+                  </div>
+                {% endif %}
+
+                {% if form.piedras %}
+                  <div class="producto-form__field producto-form__field--choices{% if form.piedras.errors %} is-invalid{% endif %}">
+                    <span class="producto-form__label">{{ form.piedras.label }}</span>
+                    {{ form.piedras }}
+                    {% if form.piedras.help_text %}<span class="producto-form__help">{{ form.piedras.help_text|striptags }}</span>{% endif %}
+                    {% for error in form.piedras.errors %}<span class="producto-form__error">{{ error }}</span>{% endfor %}
+                  </div>
+                {% endif %}
+              </div>
+            </div>
+          </section>
         </div>
-        <span class="producto-form-card__mark" aria-hidden="true">18K</span>
+
+        <aside class="producto-form__sidebar">
+          <section class="producto-form-card">
+            <div class="producto-form-card__top">
+              <div>
+                <span class="producto-form-card__eyebrow">Publicación</span>
+                <h2>Precio y estado</h2>
+              </div>
+            </div>
+            <div class="producto-form-card__body">
+              {% if form.precio %}
+                <div class="producto-form__field{% if form.precio.errors %} is-invalid{% endif %}">
+                  <label class="producto-form__label" for="{{ form.precio.id_for_label }}">{{ form.precio.label }}{% if form.precio.field.required %}<span class="producto-form__required" aria-label="obligatorio">*</span>{% endif %}</label>
+                  {{ form.precio }}
+                  {% if form.precio.help_text %}<span class="producto-form__help">{{ form.precio.help_text|striptags }}</span>{% endif %}
+                  {% for error in form.precio.errors %}<span class="producto-form__error">{{ error }}</span>{% endfor %}
+                </div>
+              {% endif %}
+
+              {% if form.destacado %}
+                <div class="producto-form__field producto-form__field--toggle">
+                  <label class="producto-form__toggle" for="{{ form.destacado.id_for_label }}">
+                    {{ form.destacado }}
+                    <span class="producto-form__toggle-ui" aria-hidden="true"></span>
+                    <span class="producto-form__toggle-copy">
+                      <span class="producto-form__label">{{ form.destacado.label }}</span>
+                      <span class="producto-form__help">{{ form.destacado.help_text|default:"Activa esta opción para mostrarla en el catálogo."|striptags }}</span>
+                    </span>
+                  </label>
+                  {% for error in form.destacado.errors %}<span class="producto-form__error">{{ error }}</span>{% endfor %}
+                </div>
+              {% endif %}
+
+              {% if form.activo %}
+                <div class="producto-form__field producto-form__field--toggle">
+                  <label class="producto-form__toggle" for="{{ form.activo.id_for_label }}">
+                    {{ form.activo }}
+                    <span class="producto-form__toggle-ui" aria-hidden="true"></span>
+                    <span class="producto-form__toggle-copy">
+                      <span class="producto-form__label">{{ form.activo.label }}</span>
+                      <span class="producto-form__help">{{ form.activo.help_text|default:"Activa esta opción para mostrarla en el catálogo."|striptags }}</span>
+                    </span>
+                  </label>
+                  {% for error in form.activo.errors %}<span class="producto-form__error">{{ error }}</span>{% endfor %}
+                </div>
+              {% endif %}
+
+              {% if form.es_borrador %}
+                <div class="producto-form__field producto-form__field--toggle">
+                  <label class="producto-form__toggle" for="{{ form.es_borrador.id_for_label }}">
+                    {{ form.es_borrador }}
+                    <span class="producto-form__toggle-ui" aria-hidden="true"></span>
+                    <span class="producto-form__toggle-copy">
+                      <span class="producto-form__label">{{ form.es_borrador.label }}</span>
+                      <span class="producto-form__help">{{ form.es_borrador.help_text|default:"Activa esta opción para mostrarla en el catálogo."|striptags }}</span>
+                    </span>
+                  </label>
+                  {% for error in form.es_borrador.errors %}<span class="producto-form__error">{{ error }}</span>{% endfor %}
+                </div>
+              {% endif %}
+
+              {% if form.imagen_url %}
+                <div class="producto-form__field{% if form.imagen_url.errors %} is-invalid{% endif %}">
+                  <label class="producto-form__label" for="{{ form.imagen_url.id_for_label }}">{{ form.imagen_url.label }}</label>
+                  {{ form.imagen_url }}
+                  {% if form.imagen_url.help_text %}<span class="producto-form__help">{{ form.imagen_url.help_text|striptags }}</span>{% endif %}
+                  {% for error in form.imagen_url.errors %}<span class="producto-form__error">{{ error }}</span>{% endfor %}
+                </div>
+              {% endif %}
+            </div>
+          </section>
+        </aside>
       </div>
 
-      {% if form.non_field_errors %}
-        <div class="producto-form-errors" role="alert">{{ form.non_field_errors }}</div>
-      {% endif %}
-
-      <form method="post" class="producto-form" novalidate>
-        {% csrf_token %}
-        <div class="producto-form__grid">
-          {% for field in form %}
-            {% if field.field.widget.input_type == "checkbox" and not field.field.widget.allow_multiple_selected %}
-              <div class="producto-form__field producto-form__field--toggle">
-                <label class="producto-form__toggle" for="{{ field.id_for_label }}">
-                  {{ field }}
-                  <span class="producto-form__toggle-ui" aria-hidden="true"></span>
-                  <span class="producto-form__toggle-copy">
-                    <span class="producto-form__label">{{ field.label }}</span>
-                    <span class="producto-form__help">{{ field.help_text|default:"Activa esta opción para mostrarla en el catálogo."|striptags }}</span>
-                  </span>
-                </label>
-                {% for error in field.errors %}<span class="producto-form__error">{{ error }}</span>{% endfor %}
-              </div>
-            {% else %}
-              <div class="producto-form__field{% if field.name == 'descripcion' %} producto-form__field--wide{% endif %}{% if field.errors %} is-invalid{% endif %}">
-                <label class="producto-form__label" for="{{ field.id_for_label }}">
-                  {{ field.label }}{% if field.field.required %}<span class="producto-form__required" aria-label="obligatorio">*</span>{% endif %}
-                </label>
-                {{ field }}
-                {% if field.help_text %}<span class="producto-form__help">{{ field.help_text|striptags }}</span>{% endif %}
-                {% for error in field.errors %}<span class="producto-form__error">{{ error }}</span>{% endfor %}
-              </div>
-            {% endif %}
-          {% endfor %}
-        </div>
-
+      <div class="producto-form-card producto-form-card--footer">
         <div class="producto-form__footer">
           <p><span aria-hidden="true">*</span> Campos obligatorios</p>
           <div class="producto-form__actions">
@@ -73,8 +224,8 @@
             </button>
           </div>
         </div>
-      </form>
-    </div>
+      </div>
+    </form>
 
     <p class="producto-form-note"><span aria-hidden="true">i</span> El precio debe ser mayor que cero. Los cambios se guardan al confirmar el formulario.</p>
 

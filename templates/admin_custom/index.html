@@ -1,25 +1,238 @@
-{% extends "admin_custom/base_dashboard.html" %}
+{% extends "admin_custom/base.html" %}
+{% load static %}
+{% load dashboard_formatos %}
 
 {% block content %}
-<div class="dashboard-header">
-    <h1>Panel de administración</h1>
-    <p>Elige un apartado para administrar la tienda. Puedes navegar desde el menú o desde estas tarjetas.</p>
-</div>
+<div class="dashboard-overview">
+    {% if estadisticas.hay_datos_demo %}
+        <p class="dashboard-todo-note" role="status">
+            Este panel incluye datos de demostración para desarrollo. Los registros están marcados como [DEMO].
+        </p>
+    {% endif %}
+    <section class="dashboard-metrics" aria-label="Indicadores de la tienda">
+        <article class="dashboard-metric-card">
+            <div class="dashboard-metric-card__heading">
+                <span>Ventas del mes</span>
+                <i class="bx bx-dollar-circle dashboard-metric-card__icon dashboard-metric-card__icon--sales" aria-hidden="true"></i>
+            </div>
+            <strong>{{ estadisticas.ventas_mes|cop_valor }}</strong>
+            <small class="dashboard-metric-card__trend{% if estadisticas.ventas_variacion is not None and estadisticas.ventas_variacion < 0 %} dashboard-metric-card__trend--down{% endif %}">
+                {% if estadisticas.ventas_variacion is not None %}
+                    <i class="bx {% if estadisticas.ventas_variacion < 0 %}bx-trending-down{% else %}bx-trending-up{% endif %}" aria-hidden="true"></i>
+                    {{ estadisticas.ventas_variacion|porcentaje }}
+                {% else %}
+                    <i class="bx bx-minus" aria-hidden="true"></i>
+                    Sin comparación
+                {% endif %}
+            </small>
+        </article>
+        <article class="dashboard-metric-card">
+            <div class="dashboard-metric-card__heading">
+                <span>Clientes activos</span>
+                <i class="bx bx-user dashboard-metric-card__icon dashboard-metric-card__icon--customers" aria-hidden="true"></i>
+            </div>
+            <strong>{{ estadisticas.clientes }}</strong>
+            <small class="dashboard-metric-card__trend{% if estadisticas.clientes_variacion is not None and estadisticas.clientes_variacion < 0 %} dashboard-metric-card__trend--down{% endif %}">
+                {% if estadisticas.clientes_variacion is not None %}
+                    <i class="bx {% if estadisticas.clientes_variacion < 0 %}bx-trending-down{% else %}bx-trending-up{% endif %}" aria-hidden="true"></i>
+                    {{ estadisticas.clientes_variacion|porcentaje }}
+                {% else %}
+                    <i class="bx bx-minus" aria-hidden="true"></i>
+                    Sin comparación
+                {% endif %}
+            </small>
+        </article>
+        <article class="dashboard-metric-card">
+            <div class="dashboard-metric-card__heading">
+                <span>Pedidos del mes</span>
+                <i class="bx bx-shopping-bag dashboard-metric-card__icon dashboard-metric-card__icon--orders" aria-hidden="true"></i>
+            </div>
+            <strong>{{ estadisticas.pedidos }}</strong>
+            <small class="dashboard-metric-card__trend{% if estadisticas.pedidos_variacion is not None and estadisticas.pedidos_variacion < 0 %} dashboard-metric-card__trend--down{% endif %}">
+                {% if estadisticas.pedidos_variacion is not None %}
+                    <i class="bx {% if estadisticas.pedidos_variacion < 0 %}bx-trending-down{% else %}bx-trending-up{% endif %}" aria-hidden="true"></i>
+                    {{ estadisticas.pedidos_variacion|porcentaje }}
+                {% else %}
+                    <i class="bx bx-minus" aria-hidden="true"></i>
+                    Sin comparación
+                {% endif %}
+            </small>
+        </article>
+        <article class="dashboard-metric-card">
+            <div class="dashboard-metric-card__heading">
+                <span>Entregas pendientes</span>
+                <i class="bx bx-package dashboard-metric-card__icon dashboard-metric-card__icon--delivery" aria-hidden="true"></i>
+            </div>
+            <strong>{{ estadisticas.entregas_pendientes }}</strong>
+            <small class="dashboard-metric-card__trend dashboard-metric-card__trend--neutral">
+                <i class="bx bx-time-five" aria-hidden="true"></i>
+                Pagados o en envío
+            </small>
+        </article>
+        <article class="dashboard-metric-card">
+            <div class="dashboard-metric-card__heading">
+                <span>Stock bajo</span>
+                <i class="bx bx-error-circle dashboard-metric-card__icon dashboard-metric-card__icon--stock" aria-hidden="true"></i>
+            </div>
+            <strong>{{ estadisticas.stock_bajo }}</strong>
+            <small class="dashboard-metric-card__trend dashboard-metric-card__trend--neutral">
+                <i class="bx bx-info-circle" aria-hidden="true"></i>
+                Máx. {{ estadisticas.umbral_stock_bajo }} unidades
+            </small>
+        </article>
+    </section>
 
-<nav class="dashboard-home-grid" aria-label="Apartados de administración">
-    {% for recurso in recursos %}
-        <a class="dashboard-home-card" href="{% url 'core:admin_section' recurso.key %}">
-            <span class="dashboard-home-card__icon" aria-hidden="true">
-                <i class="bx {{ recurso.icon }}"></i>
-            </span>
-            <span class="dashboard-home-card__content">
-                <strong>{{ recurso.title }}</strong>
-                <small>{{ recurso.description }}</small>
-            </span>
-            <span class="dashboard-home-card__arrow" aria-hidden="true">→</span>
-        </a>
-    {% empty %}
-        <p>Esta cuenta no tiene permisos para administrar modelos. Solicita los permisos al superusuario.</p>
-    {% endfor %}
-</nav>
+    <div class="dashboard-analysis-grid">
+        <section class="dashboard-panel dashboard-sales-panel">
+            <h2>Análisis de ventas</h2>
+            <div class="dashboard-sales-totals">
+                <div><span>Ingresos del mes</span><strong>{{ estadisticas.ingresos|cop }}</strong></div>
+                <div><span>Gastos del mes</span><strong>{{ estadisticas.gastos|cop }}</strong></div>
+                <div><span>Balance del mes</span><strong>{{ estadisticas.balance|cop }}</strong></div>
+            </div>
+            {{ estadisticas.ventas_chart|json_script:"ventas-chart-data" }}
+            <div class="dashboard-chart-wrap">
+                <canvas id="ventasChart" role="img" aria-label="Ventas diarias de los últimos 30 días">
+                    Gráfica de ventas diarias de los últimos 30 días.
+                </canvas>
+                {% if not estadisticas.hay_ventas %}
+                    <p class="dashboard-todo-note">Aún no hay ventas en los últimos 30 días.</p>
+                {% endif %}
+            </div>
+        </section>
+
+        <section class="dashboard-panel dashboard-goal-panel">
+            <h2>Meta de ventas</h2>
+            <div class="dashboard-goal-content">
+                <div class="dashboard-goal-item">
+                    <div class="dashboard-goal-item__heading">
+                        <span>Meta diaria</span>
+                        <strong>
+                            {% if estadisticas.avance_meta_diaria is not None %}
+                                {{ estadisticas.avance_meta_diaria }}%
+                            {% else %}
+                                Sin meta
+                            {% endif %}
+                        </strong>
+                    </div>
+                    {% if estadisticas.avance_meta_diaria is not None %}
+                        <div class="dashboard-goal-progress" role="progressbar"
+                             aria-label="Avance de la meta diaria" aria-valuemin="0" aria-valuemax="100"
+                             aria-valuenow="{% if estadisticas.avance_meta_diaria > 100 %}100{% else %}{{ estadisticas.avance_meta_diaria|floatformat:'-1u' }}{% endif %}"
+                             aria-valuetext="{{ estadisticas.avance_meta_diaria }}%">
+                            <span class="dashboard-goal-progress__daily" style="width: {{ estadisticas.avance_meta_diaria|floatformat:'-1u' }}%;"></span>
+                        </div>
+                        <small class="dashboard-goal-item__amount">
+                            {{ estadisticas.ventas_hoy|cop_valor }} de {{ estadisticas.meta_diaria|cop }}
+                        </small>
+                    {% else %}
+                        <p class="dashboard-goal-item__empty">No hay una meta diaria vigente.</p>
+                    {% endif %}
+                </div>
+                <div class="dashboard-goal-item">
+                    <div class="dashboard-goal-item__heading">
+                        <span>Meta mensual</span>
+                        <strong>
+                            {% if estadisticas.avance_meta_mensual is not None %}
+                                {{ estadisticas.avance_meta_mensual }}%
+                            {% else %}
+                                Sin meta
+                            {% endif %}
+                        </strong>
+                    </div>
+                    {% if estadisticas.avance_meta_mensual is not None %}
+                        <div class="dashboard-goal-progress" role="progressbar"
+                             aria-label="Avance de la meta mensual" aria-valuemin="0" aria-valuemax="100"
+                             aria-valuenow="{% if estadisticas.avance_meta_mensual > 100 %}100{% else %}{{ estadisticas.avance_meta_mensual|floatformat:'-1u' }}{% endif %}"
+                             aria-valuetext="{{ estadisticas.avance_meta_mensual }}%">
+                            <span class="dashboard-goal-progress__monthly" style="width: {{ estadisticas.avance_meta_mensual|floatformat:'-1u' }}%;"></span>
+                        </div>
+                        <small class="dashboard-goal-item__amount">
+                            {{ estadisticas.ventas_mes|cop_valor }} de {{ estadisticas.meta_mensual|cop }}
+                        </small>
+                    {% else %}
+                        <p class="dashboard-goal-item__empty">No hay una meta mensual vigente.</p>
+                    {% endif %}
+                </div>
+            </div>
+            <p class="dashboard-todo-note">El avance se calcula con las ventas registradas.</p>
+        </section>
+    </div>
+
+    <section class="dashboard-panel">
+        <h2>Productos más vendidos</h2>
+        <p class="dashboard-catalog-note">
+            Catálogo actual: <strong>{{ estadisticas.productos_publicados }}</strong> productos publicados
+            · <strong>{{ estadisticas.colecciones_activas }}</strong> colecciones activas
+        </p>
+        {% if estadisticas.productos_mas_vendidos %}
+            <div class="dashboard-best-sellers">
+                {% for producto in estadisticas.productos_mas_vendidos %}
+                    <article class="dashboard-best-seller">
+                        {% if producto.imagen_url %}
+                            <img src="{{ producto.imagen_url }}" alt="" loading="lazy">
+                        {% endif %}
+                        <strong>{{ producto.nombre }}</strong>
+                        <span>{{ producto.unidades_vendidas }} vendidos</span>
+                    </article>
+                {% endfor %}
+            </div>
+        {% else %}
+            <p class="dashboard-todo-note">Aún no hay ventas de productos en los últimos 30 días.</p>
+        {% endif %}
+    </section>
+
+    <div class="dashboard-lower-grid">
+        <section class="dashboard-panel">
+            <h2>Últimos pedidos</h2>
+            <div class="dashboard-table-wrap">
+                <table class="data-table">
+                    <thead>
+                        <tr><th>Pedido</th><th>Cliente</th><th>Total</th><th>Estado</th></tr>
+                    </thead>
+                    <tbody>
+                        {% for pedido in estadisticas.ultimos_pedidos %}
+                            <tr>
+                                <td>{{ pedido.codigo }}</td>
+                                <td>{{ pedido.cliente }}</td>
+                                <td>{{ pedido.total }}</td>
+                                <td>{{ pedido.estado }}</td>
+                            </tr>
+                        {% empty %}
+                            <tr><td colspan="4">Aún no hay pedidos registrados.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section class="dashboard-panel">
+            <h2>Inventario por categoría</h2>
+            <p class="dashboard-stock-total">Unidades en variantes activas: <strong>{{ estadisticas.unidades_stock }}</strong></p>
+            <div class="dashboard-table-wrap">
+                <table class="data-table">
+                    <thead>
+                        <tr><th>Categoría</th><th>Unidades</th><th>Estado</th></tr>
+                    </thead>
+                    <tbody>
+                        {% for categoria in estadisticas.inventario_por_categoria %}
+                            <tr>
+                                <td>{{ categoria.nombre }}</td>
+                                <td>{{ categoria.unidades }}</td>
+                                <td>{% if categoria.stock_bajo %}Stock bajo{% else %}Disponible{% endif %}</td>
+                            </tr>
+                        {% empty %}
+                            <tr><td colspan="3">Aún no hay inventario categorizado.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+</div>
+{% endblock %}
+
+{% block page_scripts %}
+    <script src="{% static 'js/chart.umd.min.js' %}" defer></script>
+    <script src="{% static 'js/dashboard-stats.js' %}" defer></script>
 {% endblock %}

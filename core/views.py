@@ -14,7 +14,13 @@ from django.views.decorators.http import require_http_methods, require_POST
 from django.views.generic import CreateView, DeleteView, ListView, UpdateView
 
 from . import servicio_galeria
-from .dashboard import ColeccionForm, ProductoForm, admin_dashboard, admin_section
+from .dashboard import (
+    ColeccionForm,
+    ProductoForm,
+    admin_dashboard,
+    admin_module_placeholder,
+    admin_section,
+)
 from .models import Coleccion, Piedra, Producto
 from .vistas_galeria import contexto_galeria
 
@@ -73,6 +79,7 @@ def catalogo(request):
             | Q(detalle__icontains=busqueda)
             | Q(descripcion__icontains=busqueda)
             | Q(coleccion__nombre__icontains=busqueda)
+            | Q(categoria__nombre__icontains=busqueda)
         )
 
     pagina = Paginator(productos, 12).get_page(request.GET.get("page"))

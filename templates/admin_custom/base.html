@@ -1,0 +1,150 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Panel | Oro del Sol{% endblock %}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600;700&family=Questrial&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{% static 'css/tokens.css' %}">
+    <link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=15">
+    {% block extra_css %}{% endblock %}
+    <link rel="stylesheet" href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css">
+</head>
+<body class="dashboard-body">
+    <a class="dashboard-skip-link" href="#dashboardMain">Saltar al contenido principal</a>
+
+    <aside class="sidebar" id="sidebar">
+        <div class="sidebar-header">
+            <a class="brand-link" href="{% url 'core:admin_dashboard' %}">
+                <span>
+                    <span class="brand-title">ORO DEL SOL</span>
+                    <span class="brand-subtitle">Panel de gestión</span>
+                </span>
+            </a>
+        </div>
+
+        <nav class="sidebar-menu" aria-label="Navegación del panel">
+            <ul>
+                {% for entrada in menu_panel.tienda %}
+                    {% if forloop.first %}
+                    <li class="menu-item{% if entrada.activo %} active{% endif %}">
+                        <a href="{{ entrada.url }}"{% if entrada.activo %} aria-current="page"{% endif %}>
+                            <i class="bx {{ entrada.icon }}" aria-hidden="true"></i>
+                            <span>{{ entrada.title }}</span>
+                        </a>
+                    </li>
+                    {% endif %}
+                {% endfor %}
+            </ul>
+
+            <h2 class="sidebar-group-title">Tienda</h2>
+            <ul>
+                {% for entrada in menu_panel.tienda %}
+                    {% if not forloop.first %}
+                        <li class="menu-item{% if entrada.activo %} active{% endif %}">
+                            <a href="{{ entrada.url }}"{% if entrada.activo %} aria-current="page"{% endif %}>
+                                <i class="bx {{ entrada.icon }}" aria-hidden="true"></i>
+                                <span>{{ entrada.title }}</span>
+                            </a>
+                        </li>
+                    {% endif %}
+                {% endfor %}
+            </ul>
+
+            {% if menu_panel.administracion %}
+                <h2 class="sidebar-group-title">Administración</h2>
+                <ul>
+                    {% for entrada in menu_panel.administracion %}
+                        <li class="menu-item{% if entrada.activo %} active{% endif %}">
+                            <a href="{{ entrada.url }}"{% if entrada.activo %} aria-current="page"{% endif %}>
+                                <i class="bx {{ entrada.icon }}" aria-hidden="true"></i>
+                                <span>{{ entrada.title }}</span>
+                            </a>
+                        </li>
+                    {% endfor %}
+                </ul>
+            {% endif %}
+        </nav>
+
+        <div class="sidebar-footer">
+            <details class="sidebar-user">
+                <summary class="sidebar-user__summary">
+                    <span class="sidebar-user__avatar" aria-hidden="true">
+                        {% if request.user.foto %}
+                            <img class="sidebar-user__photo" src="{{ request.user.foto.url }}" alt="" width="40" height="40">
+                        {% else %}
+                            {{ request.user.iniciales }}
+                        {% endif %}
+                    </span>
+                    <span class="sidebar-user__identity">
+                        <span class="sidebar-user__name">{{ request.user.nombre_visible }}</span>
+                        <span class="sidebar-user__role">{{ request.user.tipo_cuenta }}</span>
+                    </span>
+                    <i class="bx bx-chevron-up sidebar-user__chevron" aria-hidden="true"></i>
+                </summary>
+                <ul class="sidebar-user__menu">
+                    <li>
+                        <a href="{% url 'core:inicio' %}">
+                            <i class="bx bx-store-alt" aria-hidden="true"></i>
+                            <span>Ver tienda</span>
+                        </a>
+                    </li>
+                    <li>
+                        <a href="{% url 'core:catalogo' %}">
+                            <i class="bx bx-grid-alt" aria-hidden="true"></i>
+                            <span>Ver catálogo público</span>
+                        </a>
+                    </li>
+                    <li>
+                        <a href="{% url 'usuarios:perfil' %}">
+                            <i class="bx bx-user" aria-hidden="true"></i>
+                            <span>Mi perfil</span>
+                        </a>
+                    </li>
+                    <li>
+                        <form method="post" action="{% url 'core:cerrar_sesion' %}">
+                            {% csrf_token %}
+                            <button type="submit">
+                                <i class="bx bx-log-out" aria-hidden="true"></i>
+                                <span>Cerrar sesión</span>
+                            </button>
+                        </form>
+                    </li>
+                </ul>
+            </details>
+        </div>
+    </aside>
+
+    <div class="dashboard-overlay" id="dashboardOverlay"></div>
+
+    <div class="main-wrapper">
+        <header class="topbar{% if request.resolver_match.url_name == 'admin_dashboard' %} topbar--dashboard{% endif %}">
+            <button type="button" class="topbar__menu-btn" id="menuToggle"
+                    aria-controls="sidebar" aria-expanded="false" aria-label="Abrir menú">
+                <i class="bx bx-menu" aria-hidden="true"></i>
+            </button>
+            {% if request.resolver_match.url_name != 'admin_dashboard' %}
+                <h1 class="topbar__title">{% block page_heading %}{% endblock %}</h1>
+            {% endif %}
+        </header>
+
+        <main class="dashboard-content" id="dashboardMain" tabindex="-1">
+            {% include 'admin_custom/_migas.html' %}
+            {% if messages %}
+                <ul class="dashboard-messages" role="status">
+                    {% for message in messages %}
+                        <li class="{{ message.tags }}">{{ message }}</li>
+                    {% endfor %}
+                </ul>
+            {% endif %}
+            {% block content %}{% endblock %}
+        </main>
+    </div>
+    <script src="{% static 'js/dashboard.js' %}"></script>
+    {% block page_scripts %}{% endblock %}
+    {% block scripts %}{% endblock %}
+</body>
+</html>
