@@ -119,12 +119,10 @@ PERMISO_GESTIONAR = "mayoristas.gestionar_solicitudesmayoristas"
 class BandejaPermissionMixin(LoginRequiredMixin, PermissionRequiredMixin):
     """Exige sesión iniciada y el permiso del módulo, en ese orden.
 
-    El orden importa: un visitante anónimo debe acabar en el login (302) y no en un 403, porque un 403 le confirmaría que la página existe. Quien ya
-    entró pero no tiene permiso recibe 403, nunca una redirección silenciosa que parezca un error de la aplicación.
+    El orden importa: un visitante anónimo debe acabar en el login (302) y no en un 403, porque un 403 le confirmaría que la página existe. Quien ya entró pero no tiene permiso recibe 403, nunca una redirección silenciosa que parezca un error de la aplicación.
 
     La distinción se deja EN MANOS DE DJANGO (`AccessMixin.handle_no_permission`)
-    en lugar de fijar `raise_exception = True`: con esa bandera activa,`LoginRequiredMixin` también lanzaba 403 al anónimo. Django ya hace lo que
-    queremos: si no hay sesión, redirige al login con `?next=`; si hay sesión pero falta el permiso, lanza `PermissionDenied` (403).
+    en lugar de fijar `raise_exception = True`: con esa bandera activa,`LoginRequiredMixin` también lanzaba 403 al anónimo. Django ya hace lo que queremos: si no hay sesión, redirige al login con `?next=`; si hay sesión pero falta el permiso, lanza `PermissionDenied` (403).
 
     El permiso se exige tanto para VER como para DECIDIR; decidir además requiere `gestionar`, que se comprueba en cada vista de acción.
     """
@@ -146,8 +144,7 @@ def _migas_bandeja(*ultimas):
 class BandejaSolicitudesView(BandejaPermissionMixin, TemplateView):
     """Listado de solicitudes con filtro por estado y búsqueda libre.
 
-    Las tres cifras se muestran siempre, incluso filtrando: quien revisa
-    necesita saber cuántas quedan pendientes sin tener que volver a «todas».
+    Las tres cifras se muestran siempre, incluso filtrando: quien revisa necesita saber cuántas quedan pendientes sin tener que volver a «todas».
     """
 
     template_name = "mayoristas/bandeja.html"
@@ -157,10 +154,15 @@ class BandejaSolicitudesView(BandejaPermissionMixin, TemplateView):
         contexto = super().get_context_data(**kwargs)
         estado_filtro = (self.request.GET.get("estado") or "").upper()
         busqueda = self.request.GET.get("q") or ""
+        
+        # VM-04: el plazo se adjunta a cada solicitud (no a un dict aparte) para que la plantilla no necesite un filtro de búsqueda por clave.
+        solicitudes = list(selectors.bandeja_solicitudes(estado_filtro, busqueda))
+        for solicitud in solicitudes:
+            solicitud.plazo = servicios.plazo_de(solicitud)
 
         contexto.update(
             {
-                "solicitudes": selectors.bandeja_solicitudes(estado_filtro, busqueda),
+                "solicitudes": solicitudes,
                 "resumen": selectors.resumen_bandeja(),
                 "estado_filtro": (
                     estado_filtro if estado_filtro in selectors.ESTADOS_FILTRO else ""
@@ -177,8 +179,7 @@ class BandejaSolicitudesView(BandejaPermissionMixin, TemplateView):
 class DetalleSolicitudView(BandejaPermissionMixin, DetailView):
     """Ficha completa de una solicitud y sus acciones de decisión.
 
-    Solo las PENDIENTES muestran botones: ofrecer una acción que el servicio
-    va a rechazar por DEC-08 sería un botón que siempre falla.
+    Solo las PENDIENTES muestran botones: ofrecer una acción que el servicio va a rechazar por DEC-08 sería un botón que siempre falla.
     """
 
     template_name = "mayoristas/revision.html"
@@ -203,8 +204,8 @@ class DetalleSolicitudView(BandejaPermissionMixin, DetailView):
                     and solicitud.estado == SolicitudMayorista.Estado.PENDIENTE
                 ),
                 "form_rechazo": RechazoSolicitudForm(),
-                # La cola, corta: tras decidir se sigue con la siguiente sin
-                # volver a la bandeja (el POST redirige aquí mismo).
+                "plazo": servicios.plazo_de(solicitud),
+                # La cola, corta: tras decidir se sigue con la siguiente sin volver a la bandeja (el POST redirige aquí mismo).
                 "solicitudes": self._cola(solicitud),
                 "estado_filtro": "",
                 "busqueda": "",
@@ -305,12 +306,9 @@ class RechazarSolicitudView(BandejaPermissionMixin, View):
 # ═══════════════════════════════════════════════════════════════════════
 #
 # Solo entra quien tiene acceso B2B: rol MAYORISTA aprobado o administración.
-# Un CLIENTE no ve precios de referencia ni la existencia del catálogo: recibe
-# 403, no un catálogo vacío, para que no parezca que la tienda está sin
-# producto.
-#
-# DEC-03: CADA precio que se enseña va acompañado de «Precio de referencia —
-# sujeto a cotización». No es un detalle de diseño: es la regla de negocio.
+# Un CLIENTE no ve precios de referencia ni la existencia del catálogo: recibe 403, no un catálogo vacío, para que no parezca que la tienda está sin producto.
+
+# DEC-03: CADA precio que se enseña va acompañado de «Precio de referencia — sujeto a cotización». No es un detalle de diseño: es la regla de negocio.
 
 class AccesoMayoristaMixin(LoginRequiredMixin):
     """Exige sesión y acceso B2B (rol MAYORISTA o cuenta de administración).
