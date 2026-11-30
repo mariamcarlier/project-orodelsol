@@ -1,15 +1,22 @@
 """Admin de Django para el canal B2B.
 
-El admin es **complementario**, no la bandeja (DEC-04): aquí se consulta y se edita el registro para tareas de soporte, pero la decisión de aprobar o rechazar se toma en `/mayoristas/bandeja/`, que es donde viven el permiso del módulo, las reglas de transición y la notificación al cliente.
+El admin es **complementario**, no la bandeja (DEC-04): aquí se consulta y se
+edita el registro para tareas de soporte, pero la decisión de aprobar o
+rechazar se toma en `/mayoristas/bandeja/`, que es donde viven el permiso del
+módulo, las reglas de transición y la notificación al cliente.
 
-En el admin se quitan `estado`, `motivo_rechazo`, `revisado_por` y `revisado_en` de la edición: son los campos que cambian por el servicio, y dejarlos editables aquí permitiría saltarse las reglas (aprobar sin avisar, rechazar sin motivo, re-revisar una decisión tomada).
+En el admin se quitan `estado`, `motivo_rechazo`, `revisado_por` y
+`revisado_en` de la edición: son los campos que cambian por el servicio, y
+dejarlos editables aquí permitiría saltarse las reglas (aprobar sin avisar,
+rechazar sin motivo, re-revisar una decisión tomada).
 """
+
 from django.contrib import admin
 from django.urls import reverse
 from django.utils.html import format_html
 
-# Register your models here.
-from .models import (DiaNoHabil,
+from .models import (
+    DiaNoHabil,
     DocumentoSolicitud,
     SolicitudMayorista,
     TipoDocumento,
@@ -111,7 +118,8 @@ class DiaNoHabilAdmin(admin.ModelAdmin):
     ordering = ("fecha",)
     search_fields = ("nombre",)
     date_hierarchy = "fecha"
-    
+
+
 # ═══════════════════════════════════════════════════════════════════════
 # VM-19 (JODS-113) · Tipos de documento y documentos
 # ═══════════════════════════════════════════════════════════════════════

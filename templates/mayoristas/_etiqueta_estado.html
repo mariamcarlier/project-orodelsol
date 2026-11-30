@@ -2,8 +2,11 @@
   Etiqueta de estado de una solicitud mayorista.
 
   Recibe `estado` con el código (PENDIENTE / APROBADA / RECHAZADA).
-  El color se apoya en texto + icono: nunca comunica solo por color
-  (WCAG 1.4.1, uso del color).
+  Usa `.b2b-estado` de static/css/mayoristas.css, que ya tienen las pantallas
+  del cliente: la misma solicitud se ve igual en la bandeja y en «Mi solicitud».
+
+  El icono del estado va con aria-hidden y el texto SIEMPRE está escrito: el
+  color nunca es lo único que comunica el estado (WCAG 1.4.1).
 {% endcomment %}
 {% if estado == 'PENDIENTE' %}
   <span class="b2b-estado b2b-estado--pendiente">

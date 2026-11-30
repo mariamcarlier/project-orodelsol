@@ -1,8 +1,12 @@
 """Servicio de registro de solicitudes de acceso mayorista (VM-01, JODS-95).
 
-Capa de servicios: la vista no construye modelos ni decide reglas. Aquí concentra la regla de negocio del registro y la transacción.
+Capa de servicios: la vista no construye modelos ni decide reglas. Aquí se
+concentra la regla de negocio del registro y la transacción.
 
-La normalización del NIT **no** vive aquí: vive en el modelo, para que también la apliquen el panel de Django y el ORM directo. Este servicio no duplica esa lógica; solo garantiza que la validación y el guardado ocurran en una sola transacción.
+La normalización del NIT **no** vive aquí: vive en el modelo, para que también
+la apliquen el panel de Django y el ORM directo. Este servicio no duplica esa
+lógica; solo garantiza que la validación y el guardado ocurran en una sola
+transacción.
 """
 
 import logging
@@ -17,7 +21,9 @@ from .models import SolicitudMayorista
 
 logger = logging.getLogger(__name__)
 
-# Campos que el servicio acepta del formulario. Es una lista blanca: cualquier otro dato (`estado`, `motivo_rechazo`, `usuario`…) se descarta en silencio, de modo que nadie puede autoaprobarse enviando campos extra.
+# Campos que el servicio acepta del formulario. Es una lista blanca: cualquier
+# otro dato (`estado`, `motivo_rechazo`, `usuario`…) se descarta en silencio,
+# de modo que nadie puede autoaprobarse enviando campos extra.
 CAMPOS_FORMULARIO = (
     "tipo_persona",
     "nit",
@@ -233,10 +239,13 @@ def notificar_decision(solicitud):
             destinatario,
         )
 
+
 # ═══════════════════════════════════════════════════════════════════════
 # VM-16 (JODS-110) · Precio de referencia con tramo
 # ═══════════════════════════════════════════════════════════════════════
-# DEC-18: sin porcentaje configurado NO se calcula. Este servicio devuelve``None`` en ``precio_con_tramo`` y la plantilla enseña el aviso. No hay
+#
+# DEC-18: sin porcentaje configurado NO se calcula. Este servicio devuelve
+# ``None`` en ``precio_con_tramo`` y la plantilla enseña el aviso. No hay
 # ningún valor por defecto escondido: si no hay cifra comercial, no hay cifra.
 
 
@@ -292,7 +301,8 @@ def precio_con_tramo(precio_base, cantidad):
         ),
         "calculado": True,
     }
-    
+
+
 # ═══════════════════════════════════════════════════════════════════════
 # VM-19 (JODS-113) · Documentos
 # ═══════════════════════════════════════════════════════════════════════
@@ -405,15 +415,22 @@ def eliminar_documento(documento, usuario=None):
         # El registro ya no está; si el archivo físico ya no existía, no es un
         # error que deba romper la operación.
         pass
-    
+
+
 # ═══════════════════════════════════════════════════════════════════════
 # VM-04 (JODS-108) · Plazo de respuesta (RN-VM-06)
 # ═══════════════════════════════════════════════════════════════════════
-# RN-VM-06: «24–48 horas hábiles». VM-16 dejó el cálculo puro en `festivos.py`; aquí se decide CÓMO se presenta, que es lo que esta historia añade. Tres decisiones:
 #
-# 1. No se prometen plazos garantizados. Se dice la ventana y se añade que es orientativa: un plazo que se incumple es peor que uno que no se prometió.
-# 2. Si el calendario está vacío, se avisa. El cálculo solo descuenta fines de semana; sin ese aviso, la fecha parecería exacta.
-# 3. Una solicitud ya decidida NO muestra plazo: ya se respondió y seguir enseñando «responderemos entre el X y el Y» confunde.
+# RN-VM-06: «24–48 horas hábiles». VM-16 dejó el cálculo puro en
+# `festivos.py`; aquí se decide CÓMO se presenta, que es lo que esta historia
+# añade. Tres decisiones:
+#
+# 1. No se prometen plazos garantizados. Se dice la ventana y se añade que es
+#    orientativa: un plazo que se incumple es peor que uno que no se prometió.
+# 2. Si el calendario está vacío, se avisa. El cálculo solo descuenta fines de
+#    semana; sin ese aviso, la fecha parecería exacta.
+# 3. Una solicitud ya decidida NO muestra plazo: ya se respondió y seguir
+#    enseñando «responderemos entre el X y el Y» confunde.
 
 
 ESTADOS_ABIERTOS = ("PENDIENTE",)
@@ -421,10 +438,12 @@ ESTADOS_ABIERTOS = ("PENDIENTE",)
 
 def plazo_de(solicitud):
     """Plazo de respuesta para una solicitud, o None si ya está decidida.
-    
-    Args: - solicitud: `SolicitudMayorista`.
 
-    Returns: - dict de `festivos.plazo_de_respuesta` más:
+    Args:
+        solicitud: `SolicitudMayorista`.
+
+    Returns:
+        dict de `festivos.plazo_de_respuesta` más:
           - ``aplicable``: True si la solicitud sigue esperando respuesta.
           - ``aviso``: frase corta para la pantalla, o cadena vacía.
         o ``None`` si no procede mostrar plazo.
@@ -438,7 +457,8 @@ def plazo_de(solicitud):
     datos["aplicable"] = True
     if datos["calendario_cargado"]:
         datos["aviso"] = (
-            "Plazo orientativo, contado en días hábiles y descontando el""calendario de festivos."
+            "Plazo orientativo, contado en días hábiles y descontando el "
+            "calendario de festivos."
         )
     else:
         datos["aviso"] = (
@@ -450,8 +470,10 @@ def plazo_de(solicitud):
 
 
 def dias_restantes(plazo):
-    """Días hábiles que faltan hasta el máximo del plazo, para el indicador.Devuelve 0 si ya se pasó, y None si no hay plazo."""
-    
+    """Días hábiles que faltan hasta el máximo del plazo, para el indicador.
+
+    Devuelve 0 si ya se pasó, y None si no hay plazo.
+    """
     from django.utils import timezone
 
     from . import festivos
@@ -461,7 +483,9 @@ def dias_restantes(plazo):
     hoy = timezone.localdate()
     if hoy >= plazo["hasta"]:
         return 0
-    # Se cuentan los días hábiles que FALTAN, sin contar hoy: si el máximo es mañana y mañana es hábil, queda 1 día. Contar el propio día de hoy inflaría el número y haría que el indicador nunca llegara a 0.
+    # Se cuentan los días hábiles que FALTAN, sin contar hoy: si el máximo es
+    # mañana y mañana es hábil, queda 1 día. Contar el propio día de hoy
+    # inflaría el número y haría que el indicador nunca llegara a 0.
     suma = 0
     fecha = hoy
     conjunto = festivos.conjunto_festivos(hoy.year, hoy.year + 1)

@@ -1,10 +1,13 @@
 {% comment %}
   Tabla de solicitudes de la bandeja (VM-02, JODS-96).
 
-  Vive aparte porque la usan DOS pantallas: la bandeja completa y la ficha de revisión tras decidir (patrón POST-redirect-GET sin salir del contexto de la cola). Así no hay dos tablas que se puedan desincronizar.
+  Vive aparte porque la usan DOS pantallas: la bandeja completa y la ficha de
+  revisión tras decidir (patrón POST-redirect-GET sin salir del contexto de la
+  cola). Así no hay dos tablas que se puedan desincronizar.
 
   Espera en el contexto: `solicitudes`, `estado_filtro`, `busqueda`.
-  En móvil cada fila se convierte en una ficha: las etiquetas de celda salen de `data-etiqueta` (ver @media de mayoristas.css).
+  En móvil cada fila se convierte en una ficha: las etiquetas de celda salen
+  de `data-etiqueta` (ver @media de mayoristas.css).
 {% endcomment %}
   <div class="dashboard-table-wrap" role="region" aria-label="Tabla de solicitudes" tabindex="0">
     <table class="data-table b2b-tabla">
@@ -101,7 +104,8 @@
             <td data-etiqueta="Ciudad">{{ solicitud.ciudad }}</td>
             <td data-etiqueta="Estado">{% include "mayoristas/_etiqueta_estado.html" with estado=solicitud.estado %}</td>
             {% comment %}
-              VM-04 (RN-VM-06): plazo solo para las pendientes. En una solicitud ya decidida no se muestra, porque ya se respondió.
+              VM-04 (RN-VM-06): plazo solo para las pendientes. En una
+              solicitud ya decidida no se muestra, porque ya se respondió.
             {% endcomment %}
             <td data-etiqueta="Plazo" class="b2b-tabla__plazo">
               {% if solicitud.plazo %}

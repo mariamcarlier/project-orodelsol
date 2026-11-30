@@ -1,13 +1,18 @@
-""" Pruebas de VM-04 (JODS-108): plazo de respuesta en días hábiles (RN-VM-06).
+"""Pruebas de VM-04 (JODS-108): plazo de respuesta en días hábiles (RN-VM-06).
 
-El cálculo puro se probó en VM-16. Aquí se comprueba lo que añade esta historia: dónde se muestra, a quién, con qué texto y qué pasa cuando el calendario está vacío.
+El cálculo puro se probó en VM-16. Aquí se comprueba lo que añade esta
+historia: dónde se muestra, a quién, con qué texto y qué pasa cuando el
+calendario está vacío.
 
-Se fijan fechas con `freeze` manual (parcheando `timezone.localdate` y `auto_now_add`), porque un plazo depende de qué día es hoy y una prueba que depende del calendario real falla los domingos.
+Se fijan fechas con `freeze` manual (parcheando `timezone.localdate` y
+`auto_now_add`), porque un plazo depende de qué día es hoy y una prueba que
+depende del calendario real falla los domingos.
 
 Regla del calendario (RN-VM-06, confirmada por la propietaria):
 - 24–48 horas hábiles, con jornada de 8 h → 3 y 6 días hábiles.
 - La tabla `DiaNoHabil` arranca vacía: solo se descuentan sábados y domingos.
-- Sin calendario cargado se AVISA; no se presenta la fecha como exacta. """
+- Sin calendario cargado se AVISA; no se presenta la fecha como exacta.
+"""
 
 from datetime import date, datetime, timedelta
 from decimal import Decimal

@@ -1,6 +1,8 @@
 """Selectores del canal B2B: SOLO lectura.
 
-Un selector no escribe, no valida ni lanza reglas de negocio: devuelve datos ya preparados para una vista. Así las consultas quedan en un único sitio y la vista no arma querysets a mano.
+Un selector no escribe, no valida ni lanza reglas de negocio: devuelve datos
+ya preparados para una vista. Así las consultas quedan en un único sitio y la
+vista no arma querysets a mano.
 """
 
 from django.db.models import Count, Q
@@ -11,7 +13,8 @@ from .models import SolicitudMayorista
 def solicitud_activa_de(usuario):
     """Solicitud PENDIENTE o APROBADA del usuario, o None si no tiene.
 
-    Es la consulta que decide si alguien puede volver a solicitar. Solo tiene sentido con un usuario autenticado.
+    Es la consulta que decide si alguien puede volver a solicitar. Solo tiene
+    sentido con un usuario autenticado.
     """
     if not getattr(usuario, "is_authenticated", False):
         return None
@@ -26,7 +29,9 @@ def solicitud_activa_de(usuario):
 def ultima_solicitud_de(usuario):
     """La solicitud más reciente del usuario, sea cual sea su estado.
 
-    Es la que se muestra en «Estado de mi solicitud»: si la última fue rechazada, hay que poder enseñar el motivo y el enlace para volver a solicitar.
+    Es la que se muestra en «Estado de mi solicitud»: si la última fue
+    rechazada, hay que poder enseñar el motivo y el enlace para volver a
+    solicitar.
     """
     if not getattr(usuario, "is_authenticated", False):
         return None
@@ -45,7 +50,9 @@ def puede_solicitar(usuario, solicitud=None):
       - ``motivo``: por qué no, con el texto que se enseña en pantalla.
       - ``solicitud``: la solicitud activa que bloquea, si la hay.
 
-    Nota: **no** decide por rol. Que el rol sea o no CLIENTE se comprueba en la vista con `Usuario.rol_efectivo`, porque es una regla de acceso y no de datos.
+    Nota: **no** decide por rol. Que el rol sea o no CLIENTE se comprueba en la
+    vista con `Usuario.rol_efectivo`, porque es una regla de acceso y no de
+    datos.
     """
     activa = solicitud if solicitud is not None else solicitud_activa_de(usuario)
     if activa is None:
@@ -72,11 +79,14 @@ def bandeja_solicitudes(estado=None, busqueda=""):
     """Solicitudes para la bandeja de verificación, ya ordenadas.
 
     Args:
-        estado: uno de los códigos de `ESTADOS_FILTRO`; cualquier otro valor o vacío devuelve todas.
-        busqueda: texto libre que se compara con nombre comercial, NIT, ciudad y correo del solicitante. Los filtros se combinan con AND.
+        estado: uno de los códigos de `ESTADOS_FILTRO`; cualquier otro valor o
+            vacío devuelve todas.
+        busqueda: texto libre que se compara con nombre comercial, NIT,
+            ciudad y correo del solicitante. Los filtros se combinan con AND.
 
     Returns:
-        QuerySet con `select_related("usuario")` y `revisado_por` precargados, para que la tabla no dispare una consulta por fila.
+        QuerySet con `select_related("usuario")` y `revisado_por` precargados,
+        para que la tabla no dispare una consulta por fila.
     """
     consulta = SolicitudMayorista.objects.select_related("usuario", "revisado_por")
 
@@ -99,7 +109,8 @@ def bandeja_solicitudes(estado=None, busqueda=""):
 def resumen_bandeja():
     """Cuántas solicitudes hay en cada estado, para las pestañas de la bandeja.
 
-    Un solo agregado en lugar de tres `count()`: la bandeja enseña siempre los tres números aunque esté filtrando por uno.
+    Un solo agregado en lugar de tres `count()`: la bandeja enseña siempre los
+    tres números aunque esté filtrando por uno.
     """
     conteo = dict(
         SolicitudMayorista.objects.values_list("estado")
@@ -114,7 +125,8 @@ def resumen_bandeja():
 def solicitud_para_revision(pk):
     """Una solicitud concreta con lo necesario para revisarla, o None.
 
-    Devuelve None en lugar de lanzar `DoesNotExist`: la vista decide si eso es un 404. Se precargan usuario y revisor para no repetir consultas.
+    Devuelve None en lugar de lanzar `DoesNotExist`: la vista decide si eso es
+    un 404. Se precargan usuario y revisor para no repetir consultas.
     """
     return (
         SolicitudMayorista.objects.select_related("usuario", "revisado_por")
@@ -131,7 +143,8 @@ def solicitud_para_revision(pk):
 def tramos_de_referencia():
     """Tramos activos, ordenados por cantidad mínima.
 
-    Incluye los que NO tienen porcentaje: la pantalla debe poder distinguir «tramo definido pero sin cifra» de «tramo inexistente».
+    Incluye los que NO tienen porcentaje: la pantalla debe poder distinguir
+    «tramo definido pero sin cifra» de «tramo inexistente».
     """
     from .models import TramoPrecioReferencia
 
@@ -143,7 +156,8 @@ def tramos_de_referencia():
 def tramos_configurados():
     """Solo los tramos ACTIVOS y CON porcentaje: los únicos aplicables.
 
-    Es el selector que consulta el catálogo antes de decidir si puede mostrar un precio con descuento. Si devuelve vacío, no se calcula nada (DEC-18).
+    Es el selector que consulta el catálogo antes de decidir si puede mostrar
+    un precio con descuento. Si devuelve vacío, no se calcula nada (DEC-18).
     """
     from .models import TramoPrecioReferencia
 
@@ -155,7 +169,9 @@ def tramos_configurados():
 def hay_tramos_configurados():
     """True si existe al menos un tramo aplicable.
 
-    Se usa en las plantillas para decidir entre enseñar los porcentajes o el aviso «Tramos pendientes de configuración» (DEC-18)."""
+    Se usa en las plantillas para decidir entre enseñar los porcentajes o el
+    aviso «Tramos pendientes de configuración» (DEC-18).
+    """
     return tramos_configurados().exists()
 
 
@@ -183,11 +199,16 @@ def tramo_para_cantidad(cantidad):
 # VM-03 (JODS-97) · Catálogo mayorista
 # ═══════════════════════════════════════════════════════════════════════
 #
-# DEC-01: disponible ≡ al menos UNA variante ACTIVA con stock > 0. Los productos sin disponibilidad se EXCLUYEN del catálogo B2B. No se dice «en fabricación» ni se promete nada que no esté en stock.
+# DEC-01: disponible ≡ al menos UNA variante ACTIVA con stock > 0. Los
+# productos sin disponibilidad se EXCLUYEN del catálogo B2B. No se dice
+# «en fabricación» ni se promete nada que no esté en stock.
 #
-# Q-01 (precio): `VarianteProducto.precio_final` es una @property (`producto.precio + precio_adicional`), así que NO se puede agregar en SQL.
+# Q-01 (precio): `VarianteProducto.precio_final` es una @property
+# (`producto.precio + precio_adicional`), así que NO se puede agregar en SQL.
 # Se reproduce la misma suma con `Min("producto__precio") + Min(
-# "precio_adicional")` sobre las variantes disponibles. Es la misma fórmula, escrita de forma que la base de datos pueda calcularla; no se añade ningún recargo ni se altera el cálculo comercial.
+# "precio_adicional")` sobre las variantes disponibles. Es la misma fórmula,
+# escrita de forma que la base de datos pueda calcularla; no se añade ningún
+# recargo ni se altera el cálculo comercial.
 #
 # `core` NO se modifica: este selector solo lee.
 
@@ -205,11 +226,14 @@ def catalogo_mayorista(busqueda=""):
         busqueda: texto libre sobre nombre, detalle o colección.
 
     Returns:
-        QuerySet de `core.Producto` visibles públicamente, con al menos una variante disponible, anotado con:
+        QuerySet de `core.Producto` visibles públicamente, con al menos una
+        variante disponible, anotado con:
           - ``variantes_disponibles``: cuántas variantes activas con stock hay.
           - ``precio_desde``: el menor `precio_final` entre ellas (Decimal).
 
-        Se ordena por `precio_desde` ascendente y luego por nombre, para que el catálogo sea estable entre cargas."""
+        Se ordena por `precio_desde` ascendente y luego por nombre, para que
+        el catálogo sea estable entre cargas.
+    """
     from django.db.models import Count, F, Min, Q
 
     from core.models import Producto
@@ -246,7 +270,9 @@ def catalogo_mayorista(busqueda=""):
 def producto_mayorista(pk):
     """Producto del catálogo B2B por id, o None si no es visible/disponible.
 
-    Se usa en la ficha y al cotizar: un producto que dejó de estar disponible no debe poder pedirse. Devolver None (y no lanzar) deja la decisión a la vista, igual que en el resto del módulo.
+    Se usa en la ficha y al cotizar: un producto que dejó de estar disponible
+    no debe poder pedirse. Devolver None (y no lanzar) deja la decisión a la
+    vista, igual que en el resto del módulo.
     """
     if not pk:
         return None
@@ -256,7 +282,9 @@ def producto_mayorista(pk):
 def variantes_disponibles_de(producto):
     """Variantes activas con stock de un producto, ordenadas por precio final.
 
-    Es la lista que se ofrece al cotizar. La ordenación se hace en Python porque `precio_final` es una propiedad, y el número de variantes por producto es pequeño.
+    Es la lista que se ofrece al cotizar. La ordenación se hace en Python
+    porque `precio_final` es una propiedad, y el número de variantes por
+    producto es pequeño.
     """
     return sorted(
         _variantes_disponibles()

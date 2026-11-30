@@ -1,12 +1,17 @@
 """Cálculo de días hábiles (RN-VM-06).
 
-RN-VM-06 pide responder una solicitud de cotización en **24–48 horas hábiles**. Contar «horas hábiles» sin más es ambiguo, así que este módulo trabaja en días:
+RN-VM-06 pide responder una solicitud de cotización en **24–48 horas hábiles**.
+Contar «horas hábiles» sin más es ambiguo, así que este módulo trabaja en días:
 
 - Se descuentan sábados y domingos.
 - Se descuentan los festivos y cierres registrados en `DiaNoHabil`.
-- Si la tabla está vacía, solo se descuentan los fines de semana. **No se inventan festivos**: un año sin calendario cargado produce un plazo algo más largo, nunca uno más corto, y la pantalla lo advierte.
+- Si la tabla está vacía, solo se descuentan los fines de semana. **No se
+  inventan festivos**: un año sin calendario cargado produce un plazo algo
+  más largo, nunca uno más corto, y la pantalla lo advierte.
 
-No hay dependencia de librerías de calendario: son unas pocas líneas y así no se añade nada al `requirements.txt`."""
+No hay dependencia de librerías de calendario: son unas pocas líneas y así no
+se añade nada al `requirements.txt`.
+"""
 
 from datetime import timedelta
 
@@ -45,9 +50,11 @@ def conjunto_festivos(*anios):
 def sumar_dias_habiles(inicio, dias):
     """Devuelve la fecha resultante de sumar `dias` hábiles a `inicio`.
 
-    El día de inicio NO cuenta: si una solicitud entra un lunes y se piden 2 días hábiles, el resultado es el miércoles. No se avanza el resultado al
-    siguiente día hábil si cae en fin de semana, porque el propio recorrido solo se detiene en días hábiles. """
-    
+    El día de inicio NO cuenta: si una solicitud entra un lunes y se piden 2
+    días hábiles, el resultado es el miércoles. No se avanza el resultado al
+    siguiente día hábil si cae en fin de semana, porque el propio recorrido
+    solo se detiene en días hábiles.
+    """
     if dias < 0:
         raise ValueError("Los días hábiles a sumar no pueden ser negativos.")
 

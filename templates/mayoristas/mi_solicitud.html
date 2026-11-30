@@ -82,7 +82,10 @@
           <strong>{{ solicitud.correo }}</strong> en cuanto tomemos una decisión.
         </p>
         {% comment %}
-          VM-04 (RN-VM-06). El plazo se calcula en días hábiles reales descontando fines de semana y los festivos que administración haya registrado. Nunca se presenta como garantía: un plazo incumplido desgasta más que uno no prometido.
+          VM-04 (RN-VM-06). El plazo se calcula en días hábiles reales
+          descontando fines de semana y los festivos que administración haya
+          registrado. Nunca se presenta como garantía: un plazo incumplido
+          desgasta más que uno no prometido.
         {% endcomment %}
         {% if plazo %}
           <div class="b2b-plazo" role="note">

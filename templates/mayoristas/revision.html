@@ -6,12 +6,18 @@
 
   Esta es la pantalla donde se decide. Reglas de la interfaz:
 
-  - Si la solicitud ya está decidida, NO se muestran botones: el servicio rechazaría la acción (DEC-08) y un botón que siempre falla es peor que no tenerlo.
-  - «Aprobar» y «Rechazar» son POST con su propia ruta, nunca enlaces: un GET no puede cambiar el estado (DEC-06).
-  - «Rechazar» abre el campo de motivo; el motivo es obligatorio y se ve tal como lo va a leer el cliente, porque se le manda por correo.
-  - Quien solo tiene permiso de VER entra sin botones; el backend lo vuelve a omprobar aunque alguien fabricase el formulario a mano.
+  - Si la solicitud ya está decidida, NO se muestran botones: el servicio
+    rechazaría la acción (DEC-08) y un botón que siempre falla es peor que no
+    tenerlo.
+  - «Aprobar» y «Rechazar» son POST con su propia ruta, nunca enlaces: un GET
+    no puede cambiar el estado (DEC-06).
+  - «Rechazar» abre el campo de motivo; el motivo es obligatorio y se ve tal
+    como lo va a leer el cliente, porque se le manda por correo.
+  - Quien solo tiene permiso de VER entra sin botones; el backend lo vuelve a
+    comprobar aunque alguien fabricase el formulario a mano.
 
-  Los datos se presentan con `.b2b-datos`, la misma rejilla que usa el cliente en «Mi solicitud», para que las dos partes vean lo mismo.
+  Los datos se presentan con `.b2b-datos`, la misma rejilla que usa el cliente
+  en «Mi solicitud», para que las dos partes vean lo mismo.
 {% endcomment %}
 
 {% block title %}Revisar solicitud | Joyas Oro del Sol{% endblock %}
@@ -33,8 +39,10 @@
     </p>
 
     {% comment %}
-      VM-04 (RN-VM-06): quien revisa es quien tiene que cumplir el plazo, así que lo ve en la misma cabecera en la que ve de cuándo es la solicitud.
-      Solo aparece mientras sigue pendiente: una vez decidida, el plazo ya no existe.
+      VM-04 (RN-VM-06): quien revisa es quien tiene que cumplir el plazo, así
+      que lo ve en la misma cabecera en la que ve de cuándo es la solicitud.
+      Solo aparece mientras sigue pendiente: una vez decidida, el plazo ya no
+      existe.
     {% endcomment %}
     {% if plazo %}
       <div class="b2b-plazo b2b-plazo--revision" role="note">

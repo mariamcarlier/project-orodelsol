@@ -6,7 +6,8 @@ Se agrupan por capa:
   - Vistas (permisos, flujo, deuda del 404, acceso horizontal).
   - Formulario (mensajes por campo).
 
-La base de datos de las pruebas es la temporal de Django: no se toca la de desarrollo ni ningún archivo del repositorio.
+La base de datos de las pruebas es la temporal de Django: no se toca la de
+desarrollo ni ningún archivo del repositorio.
 """
 
 from django.contrib.auth import get_user_model

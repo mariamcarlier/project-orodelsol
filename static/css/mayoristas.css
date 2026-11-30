@@ -8,7 +8,9 @@
      - Bandeja de verificación y acciones de decisión (VM-02): .b2b-bandeja,
        .b2b-filtros, .b2b-buscar, .b2b-acciones.
 
-   Todo lo demás se hereda de registrar.css (formulario) y de styles.css (.heading, .eyebrow, .body-text, .btn). No se define una paleta nueva: se usan las variables de tokens.css.
+   Todo lo demás se hereda de registrar.css (formulario) y de styles.css
+   (.heading, .eyebrow, .body-text, .btn). No se define una paleta nueva:
+   se usan las variables de tokens.css.
    ═══════════════════════════════════════════════════════════════ */
 
 /* ── Contenedor de página de estado ───────────────────────────── */
@@ -719,11 +721,13 @@
   overflow-x: auto;
 }
 
-
 /* ═══════════════════════════════════════════════════════════════
    VM-04 (JODS-108) · Plazo de respuesta (RN-VM-06)
    ═══════════════════════════════════════════════════════════════
-    El plazo no es un error ni una alerta: es información. Por eso usa el tono neutro del módulo y no rojo. Solo el aviso de calendario pendientese marca un poco, porque sí es una advertencia. */
+
+   El plazo no es un error ni una alerta: es información. Por eso usa el
+   tono neutro del módulo y no rojo. Solo el aviso de calendario pendiente
+   se marca un poco, porque sí es una advertencia. */
 
 .b2b-plazo {
   margin: 16px 0 0;

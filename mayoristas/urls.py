@@ -33,7 +33,7 @@ urlpatterns = [
         views.CatalogoMayoristaView.as_view(),
         name="catalogo",
     ),
-   # ── VM-19 (JODS-113): documentos de la solicitud ──
+    # ── VM-19 (JODS-113): documentos de la solicitud ──
     path(
         "bandeja/<int:pk>/documentos/",
         views.DocumentosSolicitudView.as_view(),
@@ -49,4 +49,4 @@ urlpatterns = [
         views.DescargarDocumentoView.as_view(),
         name="descargar_documento",
     ),
-] 
+]
