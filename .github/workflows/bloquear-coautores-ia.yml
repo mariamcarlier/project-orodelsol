@@ -1,8 +1,8 @@
 name: Bloquear coautores IA
 
 # Fallo si algún commit del PR (o del push a main) trae un trailer
-# "Co-authored-by" de una identidad IA. Cubre los flujos que NO pasan por
-# hooks locales: commits desde la web de GitHub, Copilot en el navegador, etc.
+# "Co-authored-by" de una identidad IA no autorizada. Se permite la identidad
+# estándar de Copilot; el resto de herramientas IA sigue bloqueado.
 on:
   pull_request:
   push:
@@ -23,6 +23,7 @@ jobs:
         run: |
           set -eu
           AI='copilot|claude|anthropic|openai|codex|arena-agent|antigravity|gemini|cursor|tabnine|codeium|codium|qwen|deepseek|aider|chatgpt'
+          COPILOT_ALLOWED='^co-authored-by:[[:space:]]*copilot[[:space:]]*<223556219[+]copilot@users[.]noreply[.]github[.]com>[[:space:]]*$'
 
           # Rango a revisar: solo los commits nuevos de este PR/push.
           if [ -n "${BASE_SHA:-}" ] && \
@@ -34,7 +35,10 @@ jobs:
           fi
 
           echo "Revisando: $RANGE"
-          BAD=$(git log --format=%B "$RANGE" | grep -Ei "^co-authored-by:[[:space:]]*($AI)" || true)
+          TRAILERS=$(git log --format=%B "$RANGE" | grep -Ei '^co-authored-by:' || true)
+          BAD=$(printf '%s\n' "$TRAILERS" \
+            | grep -Eiv "$COPILOT_ALLOWED" \
+            | grep -Ei "^co-authored-by:[[:space:]]*($AI)" || true)
 
           if [ -n "$BAD" ]; then
             echo "::error::Se encontraron coautores IA en los commits de este cambio:"
