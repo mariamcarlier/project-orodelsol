@@ -1,0 +1,232 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% comment %}
+  VM-18 · Detalle de producto con precio de referencia (alternativa A).
+
+  Lo que esta pantalla NO hace, a propósito:
+
+  - No calcula. Recibe `desglose` ya resuelto por
+    `servicios.desglose_precio_referencia()`, que a su vez llama a
+    `precio_con_tramo`. No hay ninguna multiplicación ni condicional
+    comercial en este HTML.
+  - No guarda nada. Es un GET y no crea pedidos ni cotizaciones.
+  - No promete precios. Todo va etiquetado como referencia sujeta a
+    negociación (DEC-03).
+
+  Las tres situaciones del cálculo llegan como `desglose.situacion`, que es
+  un dato ya decidido por el servicio; la plantilla solo elige cómo
+  pintarlas.
+{% endcomment %}
+
+{% block title %}{{ producto.nombre }} · Precio mayorista | Oro del Sol{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/catalogo.css' %}?v=4">
+<link rel="stylesheet" href="{% static 'css/mayoristas.css' %}?v=4">
+{% endblock %}
+
+{% block content %}
+<section class="b2b-page b2b-producto" aria-labelledby="b2b-producto-title">
+
+  <div class="b2b-page__intro">
+    <span class="eyebrow">Catálogo mayorista</span>
+    <h1 id="b2b-producto-title" class="heading">{{ producto.nombre }}</h1>
+    {% if producto.detalle %}
+      <p class="body-text">{{ producto.detalle }}</p>
+    {% endif %}
+  </div>
+
+  {% include "mayoristas/_migas.html" %}
+
+  {# Aviso de DEC-03 arriba del todo, antes de cualquier cifra. #}
+  <p class="b2b-aviso b2b-aviso--referencia" role="note">
+    <strong>Precio de referencia — sujeto a cotización.</strong>
+    Todas las cifras de esta página son orientativas, sujetas a negociación y
+    confirmación por un asesor autorizado.
+  </p>
+
+  <div class="b2b-producto__grid">
+
+    {# ── Ficha del producto ── #}
+    <div class="b2b-producto__media">
+      {% if producto.imagen_url %}
+        <img src="{{ producto.imagen_url }}" alt="{{ producto.nombre }}" loading="lazy">
+      {% else %}
+        <img src="{% static 'img/coleccion-almadorada.webp' %}" alt="{{ producto.nombre }}" loading="lazy">
+      {% endif %}
+    </div>
+
+    <div class="b2b-producto__panel">
+      <dl class="b2b-datos b2b-datos--compacto">
+        {% if producto.codigo %}
+          <div><dt>Código</dt><dd>{{ producto.codigo }}</dd></div>
+        {% endif %}
+        {% if producto.coleccion %}
+          <div><dt>Colección</dt><dd>{{ producto.coleccion.nombre }}</dd></div>
+        {% endif %}
+        <div>
+          <dt>Variantes disponibles</dt>
+          <dd>{{ variantes|length }}</dd>
+        </div>
+      </dl>
+
+      {# ── Formulario de cálculo ── #}
+      <form class="b2b-form b2b-calc" method="get"
+            action="{% url 'mayoristas:producto_mayorista' producto.pk %}"
+            aria-labelledby="b2b-calc-title">
+        <h2 id="b2b-calc-title" class="b2b-card__title">Calcular precio de referencia</h2>
+
+        {% if variantes %}
+          {% if formulario.non_field_errors %}
+            <ul class="b2b-errores" role="alert">
+              {% for error in formulario.non_field_errors %}<li>{{ error }}</li>{% endfor %}
+            </ul>
+          {% endif %}
+
+          <div class="b2b-field{% if formulario.variante.errors %} b2b-field--error{% endif %}">
+            <label for="{{ formulario.variante.id_for_label }}">Variante</label>
+            {{ formulario.variante }}
+            {% if formulario.variante.errors %}
+              <span class="b2b-field__error" role="alert">{{ formulario.variante.errors.0 }}</span>
+            {% endif %}
+          </div>
+
+          <div class="b2b-field{% if formulario.cantidad.errors %} b2b-field--error{% endif %}">
+            <label for="{{ formulario.cantidad.id_for_label }}">Cantidad</label>
+            {{ formulario.cantidad }}
+            {% if formulario.cantidad.errors %}
+              <span class="b2b-field__error" role="alert">{{ formulario.cantidad.errors.0 }}</span>
+            {% else %}
+              <span class="b2b-field__hint">
+                Se calcula sobre la cantidad de esta línea, no sobre el total
+                del pedido.
+              </span>
+            {% endif %}
+          </div>
+
+          <button class="btn btn--primary" type="submit">Calcular</button>
+        {% else %}
+          <p class="b2b-card__text">
+            Este producto no tiene variantes disponibles ahora mismo, así que
+            no hay precio que calcular.
+          </p>
+        {% endif %}
+      </form>
+
+      {# ── Resultado ── #}
+      {% if desglose %}
+        <div class="b2b-resultado" role="region" aria-live="polite"
+             aria-labelledby="b2b-resultado-title">
+          <h2 id="b2b-resultado-title" class="b2b-card__title">Resultado</h2>
+
+          <dl class="b2b-resultado__datos">
+            <div>
+              <dt>Precio unitario base</dt>
+              <dd>COP ${{ desglose.precio_base|floatformat:0 }}</dd>
+            </div>
+
+            {% if desglose.calculado %}
+              <div class="b2b-resultado__destacado">
+                <dt>Precio unitario de referencia</dt>
+                <dd>COP ${{ desglose.precio_unitario|floatformat:0 }}</dd>
+              </div>
+              <div>
+                <dt>Descuento aplicado</dt>
+                <dd>{{ desglose.porcentaje|floatformat:"-2" }} %</dd>
+              </div>
+            {% else %}
+              <div class="b2b-resultado__destacado">
+                <dt>Precio unitario de referencia</dt>
+                <dd>COP ${{ desglose.precio_unitario|floatformat:0 }}</dd>
+              </div>
+              <div>
+                <dt>Descuento aplicado</dt>
+                {# DEC-18: sin porcentaje configurado no se calcula nada. #}
+                <dd class="b2b-resultado__sin">Sin descuento definido</dd>
+              </div>
+            {% endif %}
+
+            <div>
+              <dt>Cantidad</dt>
+              <dd>{{ formulario.cantidad.value }} unidades</dd>
+            </div>
+            <div>
+              <dt>Tramo</dt>
+              <dd>
+                {% if desglose.tramo %}
+                  {{ desglose.tramo.nombre }}
+                  <span class="b2b-resultado__rango">({{ desglose.tramo.rango_display }} u.)</span>
+                {% else %}
+                  <span class="b2b-resultado__sin">Ninguno aplicable</span>
+                {% endif %}
+              </dd>
+            </div>
+            <div class="b2b-resultado__destacado b2b-resultado__destacado--total">
+              <dt>Total orientativo</dt>
+              <dd>COP ${{ desglose.total|floatformat:0 }}</dd>
+            </div>
+          </dl>
+
+          <p class="b2b-resultado__mensaje">{{ desglose.mensaje }}</p>
+
+          <p class="b2b-referencia b2b-referencia--fuerte">
+            Precio de referencia — sujeto a negociación y confirmación por un
+            asesor autorizado. No es una oferta en firme ni genera un pedido.
+          </p>
+
+          {# ── Contacto comercial ── #}
+          {% if contacto_url %}
+            <a class="btn btn--primary b2b-contacto" href="{{ contacto_url }}"
+               rel="noopener">
+              Hablar con un asesor
+            </a>
+          {% else %}
+            {% comment %}
+              Pendiente: no hay canal de contacto oficial configurado y no se
+              inventa uno. Se deja el hueco visible pero honesto.
+            {% endcomment %}
+            <p class="b2b-card__note b2b-contacto--pendiente">
+              El canal de contacto comercial está pendiente de configurar. Tu
+              asesor puede confirmar este precio y cerrar el pedido.
+            </p>
+          {% endif %}
+        </div>
+      {% elif consultado and not formulario.is_valid %}
+        <p class="b2b-card__note">
+          Revisa los datos del formulario para ver el cálculo.
+        </p>
+      {% endif %}
+    </div>
+  </div>
+
+  {# ── Tramos vigentes ── #}
+  {% if hay_tramos %}
+    <div class="b2b-tramos">
+      <h2 class="b2b-tramos__title">Tramos por cantidad</h2>
+      <ul class="b2b-tramos__lista">
+        {% for tramo in tramos %}
+          <li>
+            <span class="b2b-tramos__rango">{{ tramo.rango_display }} u.</span>
+            {% if tramo.porcentaje is not None %}
+              <span class="b2b-tramos__pct">{{ tramo.porcentaje|floatformat:"-2" }} %</span>
+            {% else %}
+              <span class="b2b-tramos__sin">Sin definir</span>
+            {% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+    </div>
+  {% else %}
+    <p class="b2b-aviso b2b-aviso--pendiente" role="note">
+      <strong>Tramos pendientes de configuración.</strong>
+      No se aplica ningún descuento por cantidad hasta que se definan los
+      porcentajes en el panel de administración.
+    </p>
+  {% endif %}
+
+  <p class="b2b-page__back">
+    <a href="{% url 'mayoristas:catalogo' %}">Volver al catálogo</a>
+  </p>
+</section>
+{% endblock %}
