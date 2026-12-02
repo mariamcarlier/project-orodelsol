@@ -25,13 +25,9 @@
     border-color var(--ease-smooth);
 }
 
-/* Estado compacto — se activa en JS con window.scrollY > 80 */
+/* Estado compacto — se activa/desactiva en JS con histéresis (COMPACT_ENTER / COMPACT_EXIT) */
 .site-header.is-compact {
   box-shadow: 0 4px 20px rgba(44,26,16,.12);
-}
-
-.site-header.is-compact .header__inner {
-  height: 52px;
 }
 
 /* ── Layout interno del header ── */
@@ -42,7 +38,6 @@
   padding: 0 40px;
   height: 68px;
   max-width: 100%;
-  transition: height var(--ease-smooth);
 }
 
 
@@ -61,7 +56,7 @@
   transform: translateX(-50%);
   white-space: nowrap;
 
-  transition: font-size var(--ease-smooth);
+  transition: transform var(--ease-smooth);
 }
 
 .header__logo em {
@@ -70,7 +65,7 @@
 }
 
 .site-header.is-compact .header__logo {
-  font-size: 17px;
+  transform: translateX(-50%) scale(0.88);
 }
 
 
@@ -166,10 +161,8 @@
 }
 
 .header__search-toggle:focus-visible {
-  outline: none;
-  box-shadow: none;
-  border-radius: 0;
-  text-decoration: none;
+  outline: 2px solid var(--color-cacao);
+  outline-offset: 3px;
   color: var(--color-cacao);
 }
 
@@ -562,7 +555,7 @@
 
 /* ────────────────────────────────────────────────────────
     BARRA DE CATEGORÍAS
-    Independiente del header — se oculta al hacer scroll
+    Se desplaza naturalmente bajo el header al hacer scroll
    ──────────────────────────────────────────────────────── */
 .category-bar {
   background: var(--color-marfil);
@@ -573,33 +566,8 @@
   gap: 40px;
   padding: 0 40px;
   height: 44px;
-
-  /* La posición sticky hace que se quede debajo del header */
-  position: sticky;
-  top: 68px; /* igual a la altura del header */
+  position: relative;
   z-index: 190;
-
-  /* Transición de ocultamiento */
-  transition:
-    opacity .3s ease,
-    transform .3s ease,
-    height .3s ease,
-    padding .3s ease;
-}
-
-/* Estado oculto — activa en JS con window.scrollY > 120 */
-.category-bar.is-hidden {
-  opacity: 0;
-  transform: translateY(-8px);
-  height: 0;
-  padding-top: 0;
-  padding-bottom: 0;
-  pointer-events: none;
-}
-
-/* Actualiza top cuando header está compacto */
-.site-header.is-compact ~ .category-bar {
-  top: 52px;
 }
 
 /* ── Links de categoría ── */
@@ -676,7 +644,8 @@
   background: var(--color-tierra);
   z-index: 600;
   transform: translateX(-100%);
-  transition: transform .5s cubic-bezier(.4,0,.2,1);
+  visibility: hidden;
+  transition: transform .5s cubic-bezier(.4,0,.2,1), visibility 0s linear .5s;
   display: flex;
   flex-direction: column;
   overflow-y: auto;
@@ -684,6 +653,8 @@
 
 .sidebar.is-open {
   transform: translateX(0);
+  visibility: visible;
+  transition: transform .5s cubic-bezier(.4,0,.2,1), visibility 0s linear 0s;
 }
 
 /* Cabecera del sidebar */
@@ -885,10 +856,6 @@
   .header__logo {
     font-size: 16px;
     letter-spacing: 3px;
-  }
-
-  .site-header.is-compact .header__inner {
-    height: 48px;
   }
 
   .category-bar {

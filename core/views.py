@@ -72,7 +72,12 @@ def inicio(request):
 
 def catalogo(request):
     busqueda = request.GET.get("q", "").strip()
-    productos = Producto.objects.publicos().select_related("coleccion")
+    productos = (
+        Producto.objects.publicos()
+        .select_related("coleccion")
+        .prefetch_related("piedras")
+        .con_fotografia_principal()
+    )
     if busqueda:
         productos = productos.filter(
             Q(nombre__icontains=busqueda)
@@ -101,10 +106,14 @@ def producto_piedra_disponible(request, pk, ref):
     confirma la regla de negocio antes de que el JS lo escriba: el producto
     debe ser público y la piedra debe estar asignada al producto.
     """
-    producto = get_object_or_404(Producto, pk=pk)
+    producto = get_object_or_404(
+        Producto.objects.select_related("coleccion"),
+        pk=pk,
+    )
     piedra = Piedra.objects.filter(ref__iexact=ref).first()
     disponible = bool(
         producto.es_publico
+        and producto.coleccion.activa
         and piedra
         and producto.piedras.filter(pk=piedra.pk).exists()
     )

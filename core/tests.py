@@ -12,7 +12,16 @@ from django.urls import reverse
 from configuracion.models import Idioma, Impuesto, Moneda, ParametroGeneral
 
 from .dashboard import RECURSOS, construir_menu, construir_migas
-from .models import Categoria, Coleccion, Material, Producto, Talla, VarianteProducto
+from .models import (
+    Categoria,
+    Coleccion,
+    Material,
+    Piedra,
+    Producto,
+    ProductoImagen,
+    Talla,
+    VarianteProducto,
+)
 
 
 class InicioCatalogoTests(TestCase):
@@ -110,6 +119,34 @@ class InicioCatalogoTests(TestCase):
         self.assertContains(response, 'data-category-query="boda"')
         self.assertContains(response, 'data-category-query="solitario"')
         self.assertContains(response, 'data-category-query="hombre"')
+
+    def test_inicio_y_catalogo_muestran_solo_coleccion_y_precio_formateado(self):
+        coleccion = Coleccion.objects.create(nombre="Alma Dorada")
+        Producto.objects.create(
+            coleccion=coleccion,
+            nombre="Anillo Minimal",
+            detalle="Este tiene varias variaciones",
+            precio="1250000.00",
+        )
+
+        inicio = self.client.get(reverse("core:inicio"))
+        catalogo = self.client.get(reverse("core:catalogo"))
+
+        self.assertEqual(inicio.status_code, 200)
+        self.assertEqual(catalogo.status_code, 200)
+        self.assertContains(
+            inicio,
+            f'{reverse("core:catalogo")}?q=Alma%20Dorada',
+        )
+        self.assertContains(inicio, 'id="productsFilterBar"')
+        for respuesta in (inicio, catalogo):
+            self.assertContains(
+                respuesta,
+                '<span class="product-card__label">Alma Dorada</span>',
+                html=False,
+            )
+            self.assertNotContains(respuesta, "Este tiene varias variaciones")
+            self.assertContains(respuesta, "$ 1.250.000 COP")
 
 
 class CatalogoPublicoTests(TestCase):
@@ -225,6 +262,63 @@ class CatalogoPublicoTests(TestCase):
 
         self.assertEqual(response.context["productos"].paginator.num_pages, 2)
         self.assertEqual(len(response.context["productos"]), 12)
+
+    def test_catalogo_muestra_imagen_de_galeria_y_selector_de_piedras(self):
+        piedra = Piedra.objects.create(
+            ref="A",
+            nombre="Cristal",
+            imagen="img/piedras/A-Cristal.webp",
+        )
+        producto = Producto.objects.create(
+            coleccion=self.coleccion,
+            nombre="Anillo Galería",
+            precio="1450000.00",
+            galeria_gestionada=True,
+            personalizable=True,
+        )
+        ProductoImagen.objects.create(
+            producto=producto,
+            url="https://example.com/anillo-principal.webp",
+            es_principal=True,
+            orden=0,
+        )
+        producto.piedras.add(piedra)
+
+        response = self.client.get(reverse("core:catalogo"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "https://example.com/anillo-principal.webp")
+        self.assertContains(response, 'data-stone-ref="A"')
+        self.assertContains(
+            response,
+            reverse("core:producto_piedra_disponible", args=[producto.pk, "REF"]),
+        )
+
+    def test_guarda_piedra_rechaza_producto_de_coleccion_inactiva(self):
+        coleccion_inactiva = Coleccion.objects.create(
+            nombre="Pausada",
+            activa=False,
+        )
+        piedra = Piedra.objects.create(
+            ref="A",
+            nombre="Cristal",
+            imagen="img/piedras/A-Cristal.webp",
+        )
+        producto = Producto.objects.create(
+            coleccion=coleccion_inactiva,
+            nombre="Anillo Pausado",
+            precio="900000.00",
+            activo=True,
+            personalizable=True,
+        )
+        producto.piedras.add(piedra)
+
+        response = self.client.get(
+            reverse("core:producto_piedra_disponible", args=[producto.pk, "A"])
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(response.json()["disponible"])
 
 
 class PanelAdministracionTests(TestCase):

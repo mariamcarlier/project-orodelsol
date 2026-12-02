@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% load static %}
+{% load static dashboard_formatos %}
 
 {% block title %}Inicio | Joyas Oro del Sol{% endblock %}
 
@@ -118,7 +118,7 @@
             <span class="collection-card__season">Colección{% if coleccion.temporada %} · {{ coleccion.temporada }}{% endif %}</span>
             <h3 class="collection-card__name">{{ coleccion.nombre }}</h3>
             <span class="collection-card__desc">{{ coleccion.producto_count }} producto{{ coleccion.producto_count|pluralize }}{% if coleccion.descripcion %} · {{ coleccion.descripcion }}{% endif %}</span>
-            <a href="{% url 'core:inicio' %}#productos" class="collection-card__cta">Explorar productos</a>
+            <a href="{% url 'core:catalogo' %}?q={{ coleccion.nombre|urlencode }}" class="collection-card__cta">Explorar productos</a>
           </div>
         </article>
         {% empty %}
@@ -133,6 +133,13 @@
       <div class="section__header reveal">
         <h2 class="heading" id="h-productos">Más <em>deseados</em></h2>
         <a href="{% url 'core:catalogo' %}" class="link-underline">Ver catálogo completo →</a>
+      </div>
+
+      <div class="products-filter-bar" id="productsFilterBar" hidden>
+        <p class="products-filter-bar__status" id="productsFilterStatus" aria-live="polite"></p>
+        <button type="button" class="link-underline products-filter-bar__clear" id="clearProductFilters">
+          Ver todos los productos
+        </button>
       </div>
 
       <div class="products-grid" id="productos">
@@ -160,9 +167,9 @@
             </button>
           </div>
           <div class="product-card__info">
-            <span class="product-card__label">{{ producto.detalle }} · {{ producto.coleccion.nombre }}</span>
+            <span class="product-card__label">{{ producto.coleccion.nombre }}</span>
             <h3 class="product-card__name">{{ producto.nombre }}</h3>
-            <p class="product-card__price"><strong>COP ${{ producto.precio|floatformat:0 }}</strong></p>
+            <p class="product-card__price"><strong>{{ producto.precio|cop }}</strong></p>
             {% if producto.codigo %}<span class="product-card__label">Ref. {{ producto.codigo }}</span>{% endif %}
             {% if producto.personalizable %}
               {% with piedras=producto.piedras.all %}

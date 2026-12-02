@@ -256,9 +256,18 @@
   transition: opacity var(--ease-smooth), transform var(--ease-smooth);
 }
 
-.collection-card:hover .collection-card__cta {
+.collection-card:hover .collection-card__cta,
+.collection-card:focus-within .collection-card__cta,
+.collection-card__cta:focus-visible {
   opacity: 1;
   transform: translateY(0);
+}
+
+@media (hover: none) {
+  .collection-card__cta {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 
