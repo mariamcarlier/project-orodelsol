@@ -8,6 +8,7 @@ del formulario y no como error general.
 
 from django import forms
 
+from core.models import VarianteProducto
 from .models import MENSAJE_NIT, PATRON_NIT, normalizar_nit, SolicitudMayorista
 
 
@@ -115,3 +116,61 @@ class RechazoSolicitudForm(forms.Form):
                 code="motivo_vacio",
             )
         return valor
+
+# ═══════════════════════════════════════════════════════════════════════
+# VM-18 (JODS-) · Cálculo de precio de referencia
+# ═══════════════════════════════════════════════════════════════════════
+# El formulario NO calcula nada: valida que lo que llega del navegador sea
+# utilizable y entrega la variante y la cantidad. El precio lo pone el servicio, siempre a partir de la variante leída de la base de datos.
+#
+# A propósito no existe un campo «precio»: si el navegador manda uno, se ignora por construcción, no porque alguien lo descarte a mano.
+
+
+class CalculoPrecioMayoristaForm(forms.Form):
+    """Variante + cantidad. El producto viene de la URL, no del POST.
+
+    Fijar el producto en la vista evita el ataque obvio: enviar el id de un producto barato con la cantidad de uno caro, o el de un producto de otra colección que no esté en el catálogo B2B. """
+
+    variante = forms.ModelChoiceField(
+        queryset=VarianteProducto.objects.none(),
+        label="Variante",
+        empty_label=None,
+        error_messages={
+            "required": "Elige una variante.",
+            "invalid_choice": "Esa variante no está disponible para este producto.",
+        },
+    )
+    cantidad = forms.IntegerField(
+        label="Cantidad",
+        min_value=1,
+        max_value=100000,
+        error_messages={
+            "required": "Indica cuántas unidades quieres calcular.",
+            "invalid": "La cantidad debe ser un número entero.",
+            "min_value": "La cantidad debe ser al menos 1.",
+            "max_value": "La cantidad no puede superar las 100.000 unidades.",
+        },
+    )
+
+    def __init__(self, *args, variantes=None, **kwargs):
+        """`variantes` debe ser el resultado de `selectors.variantes_disponibles_de(producto)`.
+
+        Se pasa desde la vista y no se consulta aquí porque el selector ya conoce las reglas de «disponible» (activa + stock > 0) y no conviene tener dos definiciones.
+
+        Si no hay variantes, el desplegable queda vacío y el formulario no es válido: no se ofrece un control que no puede funcionar.
+        """
+        super().__init__(*args, **kwargs)
+        variantes = list(variantes or [])
+        self.fields["variante"].queryset = VarianteProducto.objects.filter(
+            pk__in=[v.pk for v in variantes]
+        ).select_related("talla", "material").order_by("precio_adicional", "sku")
+
+        if variantes:
+            # Solo se preselecciona cuando hay una única opción: elegir por el usuario cuando hay varias supondría decidirle el precio.
+            if len(variantes) == 1:
+                self.fields["variante"].initial = variantes[0].pk
+        else:
+            self.fields["variante"].disabled = True
+            self.fields["variante"].help_text = (
+                "Este producto no tiene variantes disponibles ahora mismo."
+            )

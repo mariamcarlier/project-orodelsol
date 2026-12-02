@@ -808,3 +808,206 @@
   .b2b-plazo__fechas { font-size: 12.5px; }
   .b2b-plazo__sla { display: block; margin-top: 2px; }
 }
+
+/* ═══════════════════════════════════════════════════════════════
+   VM-18 · Detalle de producto con precio de referencia
+   ═══════════════════════════════════════════════════════════════
+   Dos columnas en escritorio, una en móvil. El panel del cálculo va a la derecha porque es lo que se viene a hacer; la foto es contexto, no el contenido principal. */
+
+.b2b-producto__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  gap: 28px;
+  align-items: start;
+  margin-bottom: 26px;
+}
+
+.b2b-producto__media img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--radius-lg);
+  object-fit: cover;
+}
+
+.b2b-datos--compacto {
+  margin-bottom: 18px;
+}
+
+.b2b-datos--compacto div {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 7px 0;
+  border-bottom: 1px solid rgba(196, 174, 136, .28);
+}
+
+.b2b-datos--compacto dt {
+  color: var(--color-text-muted);
+  font-size: 11px;
+  letter-spacing: .05em;
+  text-transform: uppercase;
+}
+
+.b2b-datos--compacto dd {
+  margin: 0;
+  color: var(--color-text-dark);
+  font-size: 13px;
+  text-align: right;
+}
+
+/* ── Formulario de cálculo ─────────────────────────────────────── */
+.b2b-calc {
+  margin: 0 0 20px;
+  padding: 18px 20px;
+  border: 1px solid rgba(196, 174, 136, .5);
+  border-radius: var(--radius-lg);
+  background: var(--color-white);
+}
+
+.b2b-calc .b2b-card__title {
+  margin-bottom: 14px;
+}
+
+.b2b-campo--error input,
+.b2b-field--error input,
+.b2b-field--error select {
+  border-color: #a33;
+}
+
+.b2b-field__error {
+  display: block;
+  margin-top: 4px;
+  color: #a33;
+  font-size: 11.5px;
+}
+
+.b2b-errores {
+  margin: 0 0 12px;
+  padding: 10px 14px;
+  border-left: 3px solid #a33;
+  border-radius: var(--radius-sm);
+  background: #fdf0f0;
+  list-style: none;
+  font-size: 12px;
+}
+
+/* ── Resultado ─────────────────────────────────────────────────── */
+.b2b-resultado {
+  padding: 20px;
+  border: 1px solid rgba(196, 174, 136, .7);
+  border-radius: var(--radius-lg);
+  background: var(--color-ivory);
+}
+
+.b2b-resultado__datos div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 0;
+  border-bottom: 1px solid rgba(196, 174, 136, .3);
+}
+
+.b2b-resultado__datos dt {
+  color: var(--color-text-mid);
+  font-size: 12px;
+}
+
+.b2b-resultado__datos dd {
+  margin: 0;
+  color: var(--color-text-dark);
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+/* Las cifras que importan pesan más. */
+.b2b-resultado__destacado dd {
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 600;
+  color: var(--color-cacao);
+}
+
+.b2b-resultado__destacado--total {
+  border-bottom: none;
+  padding-top: 14px;
+  margin-top: 4px;
+  border-top: 2px solid rgba(196, 174, 136, .7);
+}
+
+.b2b-resultado__destacado--total dd {
+  font-size: 1.5rem;
+}
+
+.b2b-resultado__sin {
+  color: var(--color-text-muted);
+  font-style: italic;
+}
+
+.b2b-resultado__rango {
+  color: var(--color-text-muted);
+  font-size: 11px;
+}
+
+.b2b-resultado__mensaje {
+  margin: 16px 0 0;
+  padding-top: 14px;
+  border-top: 1px dashed rgba(196, 174, 136, .55);
+  color: var(--color-text-mid);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+/* Aviso de referencia dentro del resultado: no es letra pequeña. */
+.b2b-referencia--fuerte {
+  margin: 14px 0 0;
+  padding: 11px 13px;
+  border-left: 3px solid var(--color-oro-borde);
+  border-radius: var(--radius-sm);
+  background: var(--color-white);
+  color: var(--color-cacao);
+  font-size: 11.5px;
+  font-style: normal;
+  line-height: 1.55;
+}
+
+.b2b-contacto {
+  margin-top: 16px;
+  display: inline-block;
+}
+
+.b2b-contacto--pendiente {
+  margin-top: 14px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--color-white);
+  color: var(--color-text-muted);
+  font-size: 11.5px;
+}
+
+/* ── Enlace de la tarjeta del catálogo ─────────────────────────── */
+.b2b-card__link {
+  display: inline-block;
+  margin-top: 10px;
+  color: var(--color-cacao);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: .04em;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.b2b-card__link:hover {
+  color: var(--color-oro-borde);
+}
+
+@media (max-width: 860px) {
+  .b2b-producto__grid {
+    grid-template-columns: 1fr;
+    gap: 20px;
+  }
+
+  .b2b-resultado__destacado--total dd { font-size: 1.3rem; }
+}

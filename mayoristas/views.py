@@ -1,33 +1,18 @@
 """Vistas del canal B2B.
 
-VM-01 (JODS-95): registro de la solicitud de acceso mayorista y consulta de
-su estado.
+VM-01 (JODS-95): registro de la solicitud de acceso mayorista y consulta de su estado.
 
-Decisión DEC-05: el estado de la solicitud se consulta en una página propia de
-`mayoristas` (`/mayoristas/solicitud/`), no en la tarjeta «Estado de mi
-solicitud» de «Mi cuenta». Así no se toca `usuarios` ni se rompen sus
-invariantes de pruebas. La tarjeta de «Mi cuenta» queda como deuda de UX
-documentada en Jira.
+Decisión DEC-05: el estado de la solicitud se consulta en una página propia de `mayoristas` (`/mayoristas/solicitud/`), no en la tarjeta «Estado de mi solicitud» de «Mi cuenta». Así no se toca `usuarios` ni se rompen sus invariantes de pruebas. La tarjeta de «Mi cuenta» queda como deuda de UX documentada en Jira.
 
-VM-02 (JODS-96): bandeja de verificación, ficha de revisión y decisión
-(aprobar / rechazar).
+VM-02 (JODS-96): bandeja de verificación, ficha de revisión y decisión (aprobar / rechazar).
 
-DEC-04: la bandeja vive en `mayoristas`, no en `core/dashboard.py`. El panel
-del proyecto es una configuración declarativa por modelo (crear, editar,
-borrar) que no admite acciones de negocio como «aprobar»; llevarla allí habría
-obligado a tocar `core` y a mezclar dos formas de trabajo.
+DEC-04: la bandeja vive en `mayoristas`, no en `core/dashboard.py`. El panel del proyecto es una configuración declarativa por modelo (crear, editar, borrar) que no admite acciones de negocio como «aprobar»; llevarla allí habría obligado a tocar `core` y a mezclar dos formas de trabajo.
 
-DEC-06: los cambios de estado son POST. Un GET sobre las rutas de decisión
-devuelve 405 aunque quien lo pida tenga permiso, para que ni un enlace, ni una
-precarga del navegador, ni un rastreador aprueben nada por accidente.
+DEC-06: los cambios de estado son POST. Un GET sobre las rutas de decisión devuelve 405 aunque quien lo pida tenga permiso, para que ni un enlace, ni una precarga del navegador, ni un rastreador aprueben nada por accidente.
 
-DEC-07: los permisos son propios del módulo (`ver_bandeja_solicitudesmayoristas`
-y `gestionar_solicitudesmayoristas`). No se exige `is_staff` ni se conceden
-permisos administrativos generales: una cuenta de revisión puede ser una cuenta
-normal que solo tenga esos dos. La decisión nunca toca `is_staff` ni
-`is_superuser`.
+DEC-07: los permisos son propios del módulo (`ver_bandeja_solicitudesmayoristas` y `gestionar_solicitudesmayoristas`). No se exige `is_staff` ni se conceden permisos administrativos generales: una cuenta de revisión puede ser una cuenta normal que solo tenga esos dos. La decisión nunca toca `is_staff` ni `is_superuser`.
 """
-
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.mixins import LoginRequiredMixin, PermissionRequiredMixin
@@ -39,7 +24,11 @@ from django.views.decorators.http import require_http_methods
 from django.views.generic import DetailView, TemplateView, View
 
 from . import selectors, servicios
-from .forms import RechazoSolicitudForm, SolicitudMayoristaForm
+from .forms import (
+    CalculoPrecioMayoristaForm,
+    RechazoSolicitudForm,
+    SolicitudMayoristaForm,
+)
 from .models import SolicitudMayorista
 from .servicios import (
     aprobar_solicitud,
@@ -338,19 +327,14 @@ class RechazarSolicitudView(BandejaPermissionMixin, View):
 # ═══════════════════════════════════════════════════════════════════════
 #
 # Solo entra quien tiene acceso B2B: rol MAYORISTA aprobado o administración.
-# Un CLIENTE no ve precios de referencia ni la existencia del catálogo: recibe
-# 403, no un catálogo vacío, para que no parezca que la tienda está sin
-# producto.
+# Un CLIENTE no ve precios de referencia ni la existencia del catálogo: recibe 403, no un catálogo vacío, para que no parezca que la tienda está sin producto.
 #
-# DEC-03: CADA precio que se enseña va acompañado de «Precio de referencia —
-# sujeto a cotización». No es un detalle de diseño: es la regla de negocio.
+# DEC-03: CADA precio que se enseña va acompañado de «Precio de referencia — sujeto a cotización». No es un detalle de diseño: es la regla de negocio.
 
 class AccesoMayoristaMixin(LoginRequiredMixin):
-    """Exige sesión y acceso B2B (rol MAYORISTA o cuenta de administración).
+    """Exige sesión y acceso B2B aprobado (DEC-08).
 
-    Se comprueba con `rol_efectivo`, que ya resuelve el caso del superusuario
-    creado con `createsuperuser` (queda en CLIENTE pero cuenta como ADMIN).
-    """
+    La regla vive en `selectors.tiene_acceso_b2b()`, no aquí: es una regla de negocio que también consultan las plantillas. Este mixin solo la aplica."""
 
     raise_exception = False
     permission_denied_message = (
@@ -360,7 +344,7 @@ class AccesoMayoristaMixin(LoginRequiredMixin):
     def dispatch(self, request, *args, **kwargs):
         if not request.user.is_authenticated:
             return self.handle_no_permission()
-        if request.user.rol_efectivo not in ("MAYORISTA", "ADMIN"):
+        if not selectors.tiene_acceso_b2b(request.user):
             raise PermissionDenied(self.permission_denied_message)
         return super().dispatch(request, *args, **kwargs)
 
@@ -368,9 +352,7 @@ class AccesoMayoristaMixin(LoginRequiredMixin):
 class CatalogoMayoristaView(AccesoMayoristaMixin, TemplateView):
     """Listado de productos disponibles para mayoristas (DEC-01).
 
-    El aviso de «Tramos pendientes de configuración» (DEC-18) se resuelve aquí
-    y no en la plantilla: la plantilla no debe saber si hay tramos, solo
-    pintar lo que recibe.
+    El aviso de «Tramos pendientes de configuración» (DEC-18) se resuelve aquí y no en la plantilla: la plantilla no debe saber si hay tramos, solo pintar lo que recibe.
     """
 
     template_name = "mayoristas/catalogo.html"
@@ -446,8 +428,7 @@ class DocumentosSolicitudView(LoginRequiredMixin, TemplateView):
 class DescargarDocumentoView(LoginRequiredMixin, View):
     """Entrega un documento **solo** a quien puede ver su solicitud (DEC-10).
 
-    `FileResponse` sirve el archivo desde el almacén privado: el cliente
-    recibe el contenido, nunca una ruta pública ni una URL firmada que pueda
+    `FileResponse` sirve el archivo desde el almacén privado: el cliente recibe el contenido, nunca una ruta pública ni una URL firmada que pueda
     reenviar. `as_attachment=True` fuerza la descarga en vez de abrirlo en el
     navegador, para que un PDF con scripts no se ejecute en el dominio.
     """
@@ -482,8 +463,7 @@ class DescargarDocumentoView(LoginRequiredMixin, View):
 class SubirDocumentoView(BandejaPermissionMixin, View):
     """Subida de un documento. **Solo administración** (DEC-09).
 
-    El mayorista no puede subir nada: si falta un papel, lo pide a su asesor
-    y es administración quien lo adjunta. Es la misma regla que ya rige la
+    El mayorista no puede subir nada: si falta un papel, lo pide a su asesor y es administración quien lo adjunta. Es la misma regla que ya rige la
     revisión de solicitudes y evita que alguien se autoapruebe adjuntando un
     archivo.
 
@@ -517,3 +497,57 @@ class SubirDocumentoView(BandejaPermissionMixin, View):
                 request, f"Documento «{documento.nombre_original}» adjuntado."
             )
         return redirect("mayoristas:documentos", pk=solicitud.pk)
+
+# ═══════════════════════════════════════════════════════════════════════
+# VM-18 · Detalle de producto con cálculo de precio de referencia
+# ═══════════════════════════════════════════════════════════════════════
+# Alternativa A de la decisión 0003: se calcula en pantalla y NO se guarda nada. La vista es GET y no escribe en base de datos.
+#
+# La vista no decide precios: reúne datos (selectores), pide el cálculo al servicio y lo pasa a la plantilla. No hay ninguna multiplicación ni condicional comercial aquí ni en el HTML.
+
+
+class DetalleProductoMayoristaView(AccesoMayoristaMixin, TemplateView):
+    """Ficha B2B con el desglose de precio de referencia por cantidad.
+
+    El producto se resuelve con `selectors.producto_mayorista()`, el mismo que usa el catálogo: si un producto dejó de estar disponible, su ficha deja de existir con un 404 y no con una página que promete un precio.
+
+    El cálculo se hace con GET (`?variante=…&cantidad=…`) porque es una consulta idempotente: no crea nada y se puede guardar en favoritos o compartir sin efectos. Un POST obligaría a un CSRF para algo que solo lee. """
+
+    template_name = "mayoristas/producto.html"
+
+    def get_context_data(self, **kwargs):
+        contexto = super().get_context_data(**kwargs)
+        producto = selectors.producto_mayorista(self.kwargs["pk"])
+        if producto is None:
+            raise Http404("El producto no está disponible para mayoristas.")
+
+        variantes = selectors.variantes_disponibles_de(producto)
+        con_datos = any(
+            clave in self.request.GET for clave in ("variante", "cantidad")
+        )
+
+        formulario = CalculoPrecioMayoristaForm(
+            self.request.GET if con_datos else None, variantes=variantes
+        )
+        desglose = None
+        if con_datos and formulario.is_valid():
+            variante = formulario.cleaned_data["variante"]
+            cantidad = formulario.cleaned_data["cantidad"]
+            # El precio sale de la variante recargada de la base de datos, no
+            # del objeto del formulario ni de la petición.
+            desglose = servicios.desglose_precio_referencia(variante, cantidad)
+
+        contexto.update(
+            {
+                "producto": producto,
+                "variantes": variantes,
+                "formulario": formulario,
+                "desglose": desglose,
+                "consultado": con_datos,
+                "tramos": selectors.tramos_de_referencia(),
+                "hay_tramos": selectors.hay_tramos_configurados(),
+                "contacto_url": getattr(settings, "CONTACTO_MAYORISTAS_URL", ""),
+                "breadcrumbs": _migas_bandeja("Catálogo mayorista", producto.nombre),
+            }
+        )
+        return contexto

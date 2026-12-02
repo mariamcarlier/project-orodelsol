@@ -28,7 +28,7 @@
 
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'css/catalogo.css' %}?v=4">
-<link rel="stylesheet" href="{% static 'css/mayoristas.css' %}?v=3">
+<link rel="stylesheet" href="{% static 'css/mayoristas.css' %}?v=4">
 {% endblock %}
 
 {% block content %}
@@ -125,6 +125,12 @@
               <strong>COP ${{ producto.precio_desde|floatformat:0 }}</strong>
             </p>
             <p class="b2b-referencia">Precio de referencia — sujeto a cotización</p>
+
+            {# VM-18: la tarjeta lleva a la ficha con el cálculo por cantidad. #}
+            <a class="b2b-card__link"
+               href="{% url 'mayoristas:producto_mayorista' producto.pk %}">
+              Calcular por cantidad
+            </a>
           </div>
         </article>
       {% endfor %}

@@ -1,12 +1,9 @@
 """Servicio de registro de solicitudes de acceso mayorista (VM-01, JODS-95).
 
-Capa de servicios: la vista no construye modelos ni decide reglas. Aquí se
-concentra la regla de negocio del registro y la transacción.
+Capa de servicios: la vista no construye modelos ni decide reglas. Aquí se concentra la regla de negocio del registro y la transacción.
 
-La normalización del NIT **no** vive aquí: vive en el modelo, para que también
-la apliquen el panel de Django y el ORM directo. Este servicio no duplica esa
-lógica; solo garantiza que la validación y el guardado ocurran en una sola
-transacción.
+La normalización del NIT **no** vive aquí: vive en el modelo, para que también la apliquen el panel de Django y el ORM directo. Este servicio no duplica esa
+lógica; solo garantiza que la validación y el guardado ocurran en una sola transacción.
 """
 
 import logging
@@ -17,13 +14,12 @@ from django.core.mail import send_mail
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
+from . import selectors
 from .models import SolicitudMayorista
 
 logger = logging.getLogger(__name__)
 
-# Campos que el servicio acepta del formulario. Es una lista blanca: cualquier
-# otro dato (`estado`, `motivo_rechazo`, `usuario`…) se descarta en silencio,
-# de modo que nadie puede autoaprobarse enviando campos extra.
+# Campos que el servicio acepta del formulario. Es una lista blanca: cualquier otro dato (`estado`, `motivo_rechazo`, `usuario`…) se descarta en silencio, de modo que nadie puede autoaprobarse enviando campos extra.
 CAMPOS_FORMULARIO = (
     "tipo_persona",
     "nit",
@@ -260,12 +256,12 @@ def precio_con_tramo(precio_base, cantidad):
 
     Returns:
         dict con:
-          - ``tramo``: el `TramoPrecioReferencia` aplicado, o None.
+          - ``tramo``: el `TramoPrecioReferencia` cuyo rango contiene la cantidad, tenga cifra o no. Es None solo si la cantidad no cae en ningún rango. Se distingue a propósito: «sin descuento definido» (hay tramo, no hay cifra) y «no alcanza el primer tramo» (no hay tramo) son mensajes distintos para quien cotiza; antes ambos llegaban como ``tramo: None`` y la pantalla no podía separarlos.
           - ``porcentaje``: el porcentaje aplicado, o None.
-          - ``precio_unitario``: precio con el descuento, o el base si no hay
-            tramo.
+          - ``precio_unitario``: precio con el descuento, o el base si no hay cifra que aplicar.
           - ``total``: ``precio_unitario × cantidad``.
-          - ``calculado``: False si no había tramo configurado (DEC-18).
+          - ``calculado``: False si no se aplicó ningún descuento (DEC-18).
+          - ``existe_tramo``: True si la cantidad cae en un tramo definido.
 
     No guarda nada ni toca la base de datos más allá de leer los tramos.
     """
@@ -275,17 +271,19 @@ def precio_con_tramo(precio_base, cantidad):
 
     precio_base = Decimal(precio_base or 0)
     cantidad = int(cantidad or 0)
-    tramo = selectors.tramo_para_cantidad(cantidad)
+    # Se busca el tramo por RANGO (tenga o no cifra) y se aplica el porcentaje solo si existe. Una sola fórmula, sin duplicarla aquí.
+    tramo = selectors.tramo_definido_para_cantidad(cantidad)
 
     if tramo is None or tramo.porcentaje is None:
         return {
-            "tramo": None,
+            "tramo": tramo,
             "porcentaje": None,
             "precio_unitario": precio_base,
             "total": (precio_base * cantidad).quantize(
                 Decimal("0.01"), rounding=ROUND_HALF_UP
             ),
             "calculado": False,
+            "existe_tramo": tramo is not None,
         }
 
     factor = (Decimal("100") - tramo.porcentaje) / Decimal("100")
@@ -300,19 +298,17 @@ def precio_con_tramo(precio_base, cantidad):
             Decimal("0.01"), rounding=ROUND_HALF_UP
         ),
         "calculado": True,
+        "existe_tramo": True,
     }
 
 
 # ═══════════════════════════════════════════════════════════════════════
 # VM-19 (JODS-113) · Documentos
 # ═══════════════════════════════════════════════════════════════════════
-#
 # DEC-09: sube el Administrador; el mayorista solo consulta y descarga.
 # DEC-10: el archivo va al almacén privado, nunca a MEDIA_ROOT.
 #
-# La validación vive aquí y no en el formulario porque una misma regla tiene
-# que valer también si mañana se sube desde la API o desde un comando. El
-# formulario además la llama, para dar el error en el campo.
+# La validación vive aquí y no en el formulario porque una misma regla tiene que valer también si mañana se sube desde la API o desde un comando. El formulario además la llama, para dar el error en el campo.
 
 EXTENSIONES_PERMITIDAS = {"pdf", "jpg", "jpeg", "png", "webp"}
 
@@ -420,17 +416,11 @@ def eliminar_documento(documento, usuario=None):
 # ═══════════════════════════════════════════════════════════════════════
 # VM-04 (JODS-108) · Plazo de respuesta (RN-VM-06)
 # ═══════════════════════════════════════════════════════════════════════
+# RN-VM-06: «24–48 horas hábiles». VM-16 dejó el cálculo puro en `festivos.py`; aquí se decide CÓMO se presenta, que es lo que esta historiaañade. Tres decisiones:
 #
-# RN-VM-06: «24–48 horas hábiles». VM-16 dejó el cálculo puro en
-# `festivos.py`; aquí se decide CÓMO se presenta, que es lo que esta historia
-# añade. Tres decisiones:
-#
-# 1. No se prometen plazos garantizados. Se dice la ventana y se añade que es
-#    orientativa: un plazo que se incumple es peor que uno que no se prometió.
-# 2. Si el calendario está vacío, se avisa. El cálculo solo descuenta fines de
-#    semana; sin ese aviso, la fecha parecería exacta.
-# 3. Una solicitud ya decidida NO muestra plazo: ya se respondió y seguir
-#    enseñando «responderemos entre el X y el Y» confunde.
+# 1. No se prometen plazos garantizados. Se dice la ventana y se añade que es orientativa: un plazo que se incumple es peor que uno que no se prometió.
+# 2. Si el calendario está vacío, se avisa. El cálculo solo descuenta fines de semana; sin ese aviso, la fecha parecería exacta.
+# 3. Una solicitud ya decidida NO muestra plazo: ya se respondió y seguir enseñando «responderemos entre el X y el Y» confunde.
 
 
 ESTADOS_ABIERTOS = ("PENDIENTE",)
@@ -483,9 +473,7 @@ def dias_restantes(plazo):
     hoy = timezone.localdate()
     if hoy >= plazo["hasta"]:
         return 0
-    # Se cuentan los días hábiles que FALTAN, sin contar hoy: si el máximo es
-    # mañana y mañana es hábil, queda 1 día. Contar el propio día de hoy
-    # inflaría el número y haría que el indicador nunca llegara a 0.
+    # Se cuentan los días hábiles que FALTAN, sin contar hoy: si el máximo es mañana y mañana es hábil, queda 1 día. Contar el propio día de hoy inflaría el número y haría que el indicador nunca llegara a 0.
     suma = 0
     fecha = hoy
     conjunto = festivos.conjunto_festivos(hoy.year, hoy.year + 1)
@@ -494,3 +482,70 @@ def dias_restantes(plazo):
         if festivos.es_habil(fecha, conjunto):
             suma += 1
     return suma
+
+# ═══════════════════════════════════════════════════════════════════════
+# VM-18 (alternativa A) · Cálculo de precio de referencia en pantalla
+# ═══════════════════════════════════════════════════════════════════════ 
+# Esta función NO es una segunda fórmula de precios: llama a `precio_con_tramo`, que es la única que existe. Lo que añade es la INTERPRETACIÓN del resultado para una pantalla, que es justo lo que la plantilla no debe hacer (una plantilla con condicionales comerciales es una regla de negocio escondida en HTML).
+#
+# DEC-03: todo lo que devuelve está pensado para mostrarse como referencia.
+# DEC-18: sin porcentaje no se calcula nada y se dice explícitamente.
+
+# Situaciones que la pantalla debe distinguir. Son tres, no dos:
+#   APLICADO   → hay tramo y hay cifra.
+#   SIN_CIFRA  → hay tramo definido pero nadie le puso porcentaje (DEC-18).
+#   SIN_TRAMO  → la cantidad no llega al primer tramo (o no hay tramos).
+SITUACION_APLICADO = "APLICADO"
+SITUACION_SIN_CIFRA = "SIN_CIFRA"
+SITUACION_SIN_TRAMO = "SIN_TRAMO"
+
+
+def desglose_precio_referencia(variante, cantidad):
+    """Traduce el cálculo de precios a algo que una plantilla pueda pintar.
+
+    Args:
+        variante: `core.VarianteProducto` ya disponible.
+        cantidad: unidades (entero ≥ 1, ya validado por el formulario).
+
+    Returns:
+        dict con:
+          - ``precio_base``: precio unitario sin descuento. Sale SIEMPRE de
+            `variante.precio_final`, nunca de la petición.
+          - ``precio_unitario``, ``total``, ``porcentaje``, ``tramo``: del
+            servicio de precios, sin recalcular.
+          - ``situacion``: una de las tres constantes.
+          - ``mensaje``: frase para la pantalla.
+          - ``primer_tramo``: el tramo de menor mínima, para poder decir
+            «desde X unidades» leyéndolo de la configuración.
+    """
+    precio_base = variante.precio_final
+    resultado = precio_con_tramo(precio_base, cantidad)
+
+    datos = dict(resultado)
+    datos["precio_base"] = precio_base
+    datos["primer_tramo"] = selectors.primer_tramo_definido()
+
+    if resultado["calculado"]:
+        datos["situacion"] = SITUACION_APLICADO
+        datos["mensaje"] = (
+            f"Se aplica el tramo «{resultado['tramo'].nombre}» "
+            f"({resultado['tramo'].rango_display} unidades) con un "
+            f"{resultado['porcentaje']:.2f} % de descuento de referencia."
+        )
+    elif resultado["existe_tramo"]:
+        datos["situacion"] = SITUACION_SIN_CIFRA
+        datos["mensaje"] = "Sin descuento definido."
+    else:
+        datos["situacion"] = SITUACION_SIN_TRAMO
+        primero = datos["primer_tramo"]
+        if primero is None:
+            datos["mensaje"] = (
+                "Todavía no hay tramos por cantidad configurados."
+            )
+        else:
+            datos["mensaje"] = (
+                f"El primer tramo empieza en {primero.cantidad_minima} "
+                f"unidades. Por debajo de esa cantidad no se aplica ningún "
+                f"descuento de referencia."
+            )
+    return datos

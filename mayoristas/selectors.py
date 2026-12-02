@@ -178,9 +178,11 @@ def hay_tramos_configurados():
 def tramo_para_cantidad(cantidad):
     """Tramo aplicable a una cantidad, o None.
 
-    Devuelve None en dos casos distintos, y la vista debe tratarlos igual:
+    Devuelve None en dos casos distintos:
     - no hay ningún tramo configurado (DEC-18), o
     - la cantidad no cae en ningún rango definido.
+
+    Solo considera tramos ACTIVOS CON porcentaje: un tramo sin cifra no es aplicable y hacerlo pasar por aquí obligaría al consumidor a comprobar el porcentaje otra vez. Para saber si la cantidad cae en un tramo definido aunque todavía no tenga cifra, existe `tramo_definido_para_cantidad`.
 
     No calcula precios: solo elige el tramo. El cálculo vive en el servicio.
     """
@@ -194,6 +196,40 @@ def tramo_para_cantidad(cantidad):
             return tramo
     return None
 
+def tramo_definido_para_cantidad(cantidad, *, solo_configurados=False):
+    """Tramo cuyo RANGO contiene la cantidad, tenga porcentaje o no.
+
+    Existe por una diferencia que la pantalla de VM-18 necesita distinguir y
+    que `tramo_para_cantidad` no puede expresar:    
+
+    - «no hay ningún tramo definido para 5 unidades» → el mínimo del primer tramo se lee de la configuración y se avisa de que no se alcanza.
+    - «hay un tramo definido para 25 unidades, pero nadie le puso cifra» → precio base y «Sin descuento definido» (DEC-18).
+
+    Args:
+        cantidad: unidades.
+        solo_configurados: si es True, solo devuelve tramos con porcentaje
+            (equivale a `tramo_para_cantidad`, pero como una sola consulta).
+
+    No calcula precios.
+    """
+    if not cantidad or cantidad < 1:
+        return None
+    consulta = tramos_configurados() if solo_configurados else tramos_de_referencia()
+    for tramo in consulta:
+        if tramo.cantidad_maxima is None:
+            if cantidad >= tramo.cantidad_minima:
+                return tramo
+        elif tramo.cantidad_minima <= cantidad <= tramo.cantidad_maxima:
+            return tramo
+    return None
+
+
+def primer_tramo_definido():
+    """El tramo de menor cantidad mínima, tenga o no porcentaje.
+
+    De aquí sale el «mínimo del primer tramo» que la pantalla muestra cuando la cantidad pedida no alcanza ninguno. Se lee de la configuración a propósito: escribir «10» en una plantilla sería una segunda fuente de verdad que se desincroniza en cuanto se cambie el tramo.
+    """
+    return tramos_de_referencia().first()
 
 # ═══════════════════════════════════════════════════════════════════════
 # VM-03 (JODS-97) · Catálogo mayorista
@@ -231,8 +267,7 @@ def catalogo_mayorista(busqueda=""):
           - ``variantes_disponibles``: cuántas variantes activas con stock hay.
           - ``precio_desde``: el menor `precio_final` entre ellas (Decimal).
 
-        Se ordena por `precio_desde` ascendente y luego por nombre, para que
-        el catálogo sea estable entre cargas.
+        Se ordena por `precio_desde` ascendente y luego por nombre, para que el catálogo sea estable entre cargas.
     """
     from django.db.models import Count, F, Min, Q
 
@@ -292,3 +327,18 @@ def variantes_disponibles_de(producto):
         .select_related("producto", "talla", "material"),
         key=lambda variante: (variante.precio_final, variante.sku),
     )
+
+def tiene_acceso_b2b(usuario):
+    """True si el usuario puede usar las funciones B2B (DEC-08).
+
+    La regla, en un solo sitio:
+
+    - Administración: sí. Revisa y da soporte, y no depende de una solicitud.
+    - Rol MAYORISTA: sí. `aprobar_solicitud()` lo asigna al aprobar y no existe otra vía para llegar a él, así que el rol es la prueba de que la solicitud se aprobó (ver el docstring de ese servicio).
+    - Cualquier otro: no. Un rol CLIENTE que tenga una solicitud PENDIENTE o RECHAZADA no entra.
+
+    Se expone aquí y no como mixin de vista porque es una regla de negocio que también necesitan las plantillas y las pruebas, no solo el `dispatch`.
+    """
+    if not getattr(usuario, "is_authenticated", False):
+        return False
+    return usuario.rol_efectivo in ("MAYORISTA", "ADMIN")

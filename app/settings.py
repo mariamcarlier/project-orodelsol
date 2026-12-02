@@ -198,6 +198,11 @@ PRIVATE_MEDIA_ROOT = Path(os.getenv("PRIVATE_MEDIA_ROOT", BASE_DIR / "media-priv
 # llene el disco con un archivo enorme.
 DOCUMENTO_MAX_BYTES = 10 * 1024 * 1024
 
+# Canal de contacto comercial para el canal mayorista (VM-18).
+# Pendiente de que la propietaria confirme el canal oficial: hoy el pie del sitio deja los enlaces sociales como «por configurar», así que no hay uno que reutilizar. Si queda vacío, la pantalla muestra un aviso neutro en lugar de un botón que no lleva a ninguna parte. Espera una URL completa: "https://wa.me/57XXXXXXXXXX", "mailto:<correo>" o "tel:<número>".
+
+CONTACTO_MAYORISTAS_URL = os.getenv("CONTACTO_MAYORISTAS_URL", "")
+
 # ENVIO DE CORREOS ELECTRÓNICOS (FORZADO A SMTP GMAIL)
 EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
 EMAIL_HOST = "smtp.gmail.com"

@@ -33,6 +33,12 @@ urlpatterns = [
         views.CatalogoMayoristaView.as_view(),
         name="catalogo",
     ),
+    # ── VM-18: detalle de producto con precio de referencia ──
+    path(
+        "catalogo/<int:pk>/",
+        views.DetalleProductoMayoristaView.as_view(),
+        name="producto_mayorista",
+    ),
     # ── VM-19 (JODS-113): documentos de la solicitud ──
     path(
         "bandeja/<int:pk>/documentos/",
