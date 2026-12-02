@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load static %}
+{% load static dashboard_formatos %}
 
 {% block title %}Catálogo | Oro del Sol{% endblock %}
 {% block body_class %}catalog-body{% endblock %}
@@ -58,11 +58,13 @@
         <article class="product-card" data-product-id="{{ producto.pk }}">
           {% with nombre=producto.nombre|cut:"[DEMO] " coleccion=producto.coleccion.nombre|cut:"[DEMO] " %}
           <div class="product-card__media">
-            {% if producto.imagen_url %}
-              <img src="{{ producto.imagen_url }}" data-image-fallback="{% static 'img/coleccion-almadorada.webp' %}" alt="{{ nombre }}" loading="lazy">
+            {% with imagen=producto.imagen_catalogo %}
+            {% if imagen %}
+              <img src="{{ imagen }}" data-image-fallback="{% static 'img/coleccion-almadorada.webp' %}" alt="{{ nombre }}" loading="lazy">
             {% else %}
               <img src="{% static 'img/coleccion-almadorada.webp' %}" alt="{{ nombre }}" loading="lazy">
             {% endif %}
+            {% endwith %}
             {% if producto.destacado %}<span class="product-card__badge product-card__badge--fav">Destacado</span>{% endif %}
             <div class="product-card__actions">
               <button class="product-card__btn" type="button" data-action="favorite"
@@ -70,19 +72,34 @@
             </div>
             <button class="product-card__bar" type="button" data-action="add-to-cart"
                     data-product-name="{{ nombre }}"
-                    data-product-price="{{ producto.precio|floatformat:0 }}">
+                    data-product-price="{{ producto.precio|floatformat:0 }}"
+                    data-stone-check-url="{% url 'core:producto_piedra_disponible' producto.pk 'REF' %}">
               Añadir al carrito
             </button>
           </div>
           <div class="product-card__info">
-            <span class="product-card__label">
-              {% if producto.detalle and producto.detalle != "Producto de demostración" %}
-                {{ producto.detalle }} ·
-              {% endif %}
-              {{ coleccion }}
-            </span>
+            <span class="product-card__label">{{ coleccion }}</span>
             <h2 class="product-card__name">{{ nombre }}</h2>
-            <p class="product-card__price"><strong>COP ${{ producto.precio|floatformat:0 }}</strong></p>
+            <p class="product-card__price"><strong>{{ producto.precio|cop }}</strong></p>
+            {% if producto.personalizable %}
+              {% with piedras=producto.piedras.all %}
+                {% if piedras %}
+                <div class="product-card__stones" role="group"
+                     aria-label="Elige la piedra de {{ nombre }}">
+                  <span class="product-card__stones-label">Piedra:</span>
+                  {% for piedra in piedras %}
+                  <button type="button" class="product-card__stone"
+                          data-stone-ref="{{ piedra.ref }}"
+                          data-stone-name="{{ piedra.nombre }}"
+                          title="{{ piedra.nombre }}"
+                          aria-label="{{ piedra.nombre }}"
+                          aria-pressed="false"
+                          {% if piedra.imagen %}style="background-image:url('{% static piedra.imagen %}')"{% endif %}></button>
+                  {% endfor %}
+                </div>
+                {% endif %}
+              {% endwith %}
+            {% endif %}
           </div>
           {% endwith %}
         </article>
