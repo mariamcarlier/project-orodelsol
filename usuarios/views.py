@@ -118,6 +118,10 @@ def seccion_cuenta(request, clave):
     if pagina is None:
         raise Http404("La sección solicitada no está disponible.")
 
+    url_name = pagina.get("url_name")
+    if url_name:
+        return redirect(url_name)
+
     return render(
         request,
         "usuarios/seccion_cuenta.html",

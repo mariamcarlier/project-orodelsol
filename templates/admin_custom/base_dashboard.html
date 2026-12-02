@@ -41,7 +41,7 @@
                 </li>
                 {% for entrada in menu_lateral.sueltos %}
                     <li class="menu-item{% if entrada.activo %} active{% endif %}">
-                        <a href="{% url 'core:admin_section' entrada.recurso.key %}"{% if entrada.activo %} aria-current="page"{% endif %}>
+                        <a href="{% if entrada.recurso.url %}{{ entrada.recurso.url }}{% else %}{% url 'core:admin_section' entrada.recurso.key %}{% endif %}"{% if entrada.activo %} aria-current="page"{% endif %}>
                             <i class="bx {{ entrada.recurso.icon }}" aria-hidden="true"></i><span>{{ entrada.recurso.title }}</span>
                         </a>
                     </li>
@@ -56,7 +56,7 @@
                             <ul class="submenu">
                                 {% for entrada in grupo.items %}
                                     <li class="menu-item submenu-item{% if entrada.activo %} active{% endif %}">
-                                        <a href="{% url 'core:admin_section' entrada.recurso.key %}"{% if entrada.activo %} aria-current="page"{% endif %}>
+                                        <a href="{% if entrada.recurso.url %}{{ entrada.recurso.url }}{% else %}{% url 'core:admin_section' entrada.recurso.key %}{% endif %}"{% if entrada.activo %} aria-current="page"{% endif %}>
                                             <span>{{ entrada.recurso.title }}</span>
                                         </a>
                                     </li>

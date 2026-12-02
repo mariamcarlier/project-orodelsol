@@ -115,7 +115,9 @@ class MenuDeCuentaTests(TestCase):
         self.assertContains(response, 'aria-controls="sidebar"')
 
     def test_se_muestra_el_rol_real_del_usuario_sin_inferir_permisos(self):
-        """El rol es solo presentación: un staff con rol CLIENTE se ve como Cliente."""
+        """El rol es solo presentación: un usuario con permiso de negocio y rol CLIENTE se ve como Cliente."""
+        from django.contrib.auth.models import Permission
+
         cliente_staff = crear_staff(
             username="staff_cliente",
             documento="900000002",
@@ -125,8 +127,13 @@ class MenuDeCuentaTests(TestCase):
         get_user_model().objects.filter(pk=cliente_staff.pk).update(
             rol="CLIENTE", is_superuser=False
         )
+        cliente_staff = get_user_model().objects.get(pk=cliente_staff.pk)
+        cliente_staff.user_permissions.add(
+            Permission.objects.get(
+                content_type__app_label="core", codename="view_producto"
+            )
+        )
         self.client.force_login(cliente_staff)
-        # Sin permisos de vista no hay recursos, pero el panel sigue siendo de staff.
         response = self.client.get(reverse("core:admin_dashboard"))
 
         self.assertContains(
@@ -175,4 +182,4 @@ class MenuDeCuentaAccesoTests(TestCase):
 
         response = self.client.get(reverse("core:admin_dashboard"))
 
-        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.status_code, 403)

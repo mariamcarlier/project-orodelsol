@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load static %}
+{% load static panel_tags %}
 {% block title %}Mi cuenta{% endblock %}
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'css/perfil.css' %}">
@@ -93,18 +93,17 @@
   {% endcomment %}
   {% for tarjeta in tarjetas %}
     <section class="account-card" aria-labelledby="card-{{ forloop.counter }}">
-      {% url 'usuarios:seccion_cuenta' tarjeta.slug as url_seccion %}
-      {% include "usuarios/_tarjeta_cabecera.html" with card_id=forloop.counter icono=tarjeta.icono titulo=tarjeta.titulo enlace_url=url_seccion enlace_texto=tarjeta.enlace %}
+      {% include "usuarios/_tarjeta_cabecera.html" with card_id=forloop.counter icono=tarjeta.icono titulo=tarjeta.titulo enlace_url=tarjeta.url enlace_texto=tarjeta.enlace %}
       <p class="account-card__empty">{% if tarjeta.ayuda %}{{ tarjeta.ayuda }} {% endif %}<strong>{{ tarjeta.vacio }}</strong></p>
     </section>
   {% endfor %}
 
-  {# ══ ADMINISTRADOR: acceso al panel (solo con is_staff; no tiene bloques de compras) ══ #}
-  {% if perfil.es_administrador and perfil.is_staff %}
+  {# ══ ACCESO AL PANEL: visible si el usuario tiene permisos de negocio en el panel propio ══ #}
+  {% if perfil|puede_ver_panel %}
     <section class="account-card" aria-labelledby="card-panel">
       {% url 'core:admin_dashboard' as url_panel %}
       {% include "usuarios/_tarjeta_cabecera.html" with card_id="panel" icono="panel" titulo="Panel de Administración" enlace_url=url_panel enlace_texto="Ir al panel" %}
-      <p class="account-card__empty">Gestiona productos, colecciones, usuarios y configuración de la tienda.</p>
+      <p class="account-card__empty">Gestiona productos, colecciones, usuarios, clientes mayoristas y configuración de la tienda.</p>
     </section>
   {% endif %}
 

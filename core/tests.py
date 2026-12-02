@@ -11,7 +11,7 @@ from django.urls import reverse
 
 from configuracion.models import Idioma, Impuesto, Moneda, ParametroGeneral
 
-from .dashboard import RECURSOS, construir_menu, construir_migas
+from .dashboard import RECURSOS, construir_menu, construir_migas, url_recurso
 from .models import Coleccion, Producto
 
 
@@ -289,16 +289,15 @@ class PanelAdministracionTests(TestCase):
     def test_cada_recurso_usa_la_plantilla_compartida(self):
         for recurso in RECURSOS:
             with self.subTest(recurso=recurso["key"]):
-                response = self.client.get(
-                    reverse(
-                        "core:admin_section",
-                        kwargs={"seccion": recurso["key"]},
-                    )
-                )
+                destino = url_recurso(recurso)
+                response = self.client.get(destino)
 
                 self.assertEqual(response.status_code, 200)
-                self.assertTemplateUsed(response, "admin_custom/section.html")
-                self.assertContains(response, recurso["title"])
+                if recurso.get("tipo", "crud") == "crud":
+                    self.assertTemplateUsed(response, "admin_custom/section.html")
+                    self.assertContains(response, recurso["title"])
+                else:
+                    self.assertTemplateUsed(response, "admin_custom/base_dashboard.html")
                 # El menú de la cuenta aparece una sola vez y lleva a la tienda.
                 self.assertContains(response, "Ver tienda", count=1)
                 self.assertContains(response, f'href="{reverse("core:inicio")}"')
@@ -382,13 +381,7 @@ class PanelAdministracionTests(TestCase):
         self.assertContains(response, f'href="{reverse("usuarios:perfil")}"')
         for recurso in RECURSOS:
             with self.subTest(recurso=recurso["key"]):
-                self.assertContains(
-                    response,
-                    reverse(
-                        "core:admin_section",
-                        kwargs={"seccion": recurso["key"]},
-                    ),
-                )
+                self.assertContains(response, url_recurso(recurso))
                 self.assertContains(response, recurso["description"])
 
     def test_seccion_actual_se_marca_como_pagina_activa(self):
@@ -420,8 +413,7 @@ class PanelAdministracionTests(TestCase):
             reverse("core:admin_section", kwargs={"seccion": "impuestos"})
         )
 
-        self.assertEqual(response.status_code, 302)
-        self.assertIn("/admin/login/", response.url)
+        self.assertEqual(response.status_code, 403)
 
     def test_staff_sin_permiso_de_modelo_no_accede_a_la_seccion(self):
         usuario = get_user_model().objects.create_user(
@@ -795,8 +787,7 @@ class MenuLateralTests(TestCase):
         response = self.client.get(reverse("core:admin_dashboard"))
 
         menu = response.context["menu_lateral"]
-        self.assertEqual(len(menu["grupos"]), 1)
-        grupo = menu["grupos"][0]
+        grupo = next(g for g in menu["grupos"] if g["key"] == "configuracion")
         self.assertEqual(grupo["title"], "Configuración")
         self.assertEqual(self.claves(grupo["items"]), self.CLAVES_CONFIGURACION)
         self.assertEqual(self.claves(menu["sueltos"]), self.CLAVES_SUELTAS)

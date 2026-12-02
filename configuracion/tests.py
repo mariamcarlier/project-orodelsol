@@ -217,8 +217,7 @@ class MetodoPagoCFG06Tests(TestCase):
     def test_cliente_no_staff_es_redirigido_al_login(self):
         self.client.force_login(self.cliente_user)
         response = self.client.get(self.url)
-        self.assertEqual(response.status_code, 302)
-        self.assertIn("/admin/login/", response["Location"])
+        self.assertEqual(response.status_code, 403)
 
     def test_staff_sin_permiso_de_modelo_es_denegado(self):
         self.client.force_login(self.staff_sin_permiso)
@@ -447,8 +446,7 @@ class PoliticaComercialCFG08Tests(TestCase):
     def test_cliente_no_staff_es_redirigido_al_login(self):
         self.client.force_login(self.cliente_user)
         response = self.client.get(self.url)
-        self.assertEqual(response.status_code, 302)
-        self.assertIn("/admin/login/", response["Location"])
+        self.assertEqual(response.status_code, 403)
 
     def test_staff_sin_permiso_de_modelo_es_denegado(self):
         self.client.force_login(self.staff_sin_permiso)
@@ -608,8 +606,7 @@ class PlantillaDocumentoCFG07Tests(TestCase):
     def test_cliente_no_staff_es_redirigido_al_login(self):
         self.client.force_login(self.cliente_user)
         response = self.client.get(self.url)
-        self.assertEqual(response.status_code, 302)
-        self.assertIn("/admin/login/", response["Location"])
+        self.assertEqual(response.status_code, 403)
 
     def test_staff_sin_permiso_de_modelo_es_denegado(self):
         self.client.force_login(self.staff_sin_permiso)

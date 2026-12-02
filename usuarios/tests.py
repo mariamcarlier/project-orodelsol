@@ -776,13 +776,16 @@ class TipoDeCuentaTests(TestCase):
         self.assertTrue(superusuario.is_superuser)
 
     def test_el_acceso_al_panel_sigue_dependiendo_de_is_staff(self):
+        """El panel propio exige permisos de negocio (sin permisos → 403)."""
         cliente = self.crear("cli2", "777")
-        rol_admin_sin_staff = self.crear("adm2", "888", rol="ADMIN")
+        rol_admin_sin_permisos = self.crear("adm2", "888", rol="ADMIN")
+        staff_sin_permisos = self.crear("stf2", "889", is_staff=True)
         superusuario = self.crear("super3", "999", is_staff=True, is_superuser=True)
 
         for usuario, esperado in (
-            (cliente, 302),
-            (rol_admin_sin_staff, 302),
+            (cliente, 403),
+            (rol_admin_sin_permisos, 403),
+            (staff_sin_permisos, 403),
             (superusuario, 200),
         ):
             with self.subTest(usuario=usuario.username):
@@ -1045,9 +1048,11 @@ class PerfilCuentaTests(TestCase):
     def test_seccion_mayorista_responde_200(self):
         self._login("mayorista1")
         response = self.client.get(
-            reverse("usuarios:seccion_cuenta", kwargs={"clave": "empresa"})
+            reverse("usuarios:seccion_cuenta", kwargs={"clave": "empresa"}),
+            follow=True,
         )
         self.assertEqual(response.status_code, 200)
+        self.assertRedirects(response, reverse("mayoristas:mi_empresa"))
 
     def test_seccion_inexistente_responde_404(self):
         self._login("cliente1")
@@ -1149,10 +1154,27 @@ class TarjetasYSeccionesTests(TestCase):
         self.assertEqual(response.status_code, 404)
 
     def test_la_tarjeta_del_panel_solo_aparece_para_administradores_con_is_staff(self):
+        """La tarjeta del panel aparece solo si el usuario tiene permisos de negocio."""
+        from django.contrib.auth.models import Permission
+
+        con_permiso = self.crear("a1", "4", rol="ADMIN", is_staff=True)
+        con_permiso.user_permissions.add(
+            Permission.objects.get(
+                content_type__app_label="core", codename="view_producto"
+            )
+        )
+        comercial_sin_staff = self.crear("a5", "8", rol="CLIENTE", is_staff=False)
+        comercial_sin_staff.user_permissions.add(
+            Permission.objects.get(
+                content_type__app_label="mayoristas",
+                codename="ver_bandeja_solicitudesmayoristas",
+            )
+        )
         casos = (
-            (self.crear("a1", "4", rol="ADMIN", is_staff=True), True),
+            (con_permiso, True),
+            (comercial_sin_staff, True),
             (self.crear("a2", "5", rol="ADMIN"), False),
-            (self.crear("a3", "6", is_staff=True), False),  # cliente con is_staff: sin tarjeta
+            (self.crear("a3", "6", is_staff=True), False),  # is_staff sin permisos: sin tarjeta
             (self.crear("a4", "7"), False),
         )
         for usuario, debe_verla in casos:

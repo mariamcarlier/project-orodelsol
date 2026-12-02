@@ -14,20 +14,25 @@ próximamente». Cuando un módulo exista, esa clave pasa a tener su propia vist
 y plantilla con datos reales, y su tarjeta deja de mostrar el estado vacío.
 """
 
+from django.urls import NoReverseMatch, reverse
+
 ADMIN = "ADMIN"
 MAYORISTA = "MAYORISTA"
 CLIENTE = "CLIENTE"
 
 # Páginas /usuario/cuenta/<slug>/ . «roles» dice quién puede abrirlas; el resto
 # recibe 404 (no se revela que la página existe).
+# «url_name» es opcional: cuando un módulo real implementa la sección, se indica
+# su nombre de ruta como cadena de texto para mantener `usuarios` desacoplada
+# (sin importar otros módulos).
 PAGINAS = {
     "tallas":          {"titulo": "Mis Tallas",             "roles": {CLIENTE}},
     "direcciones":     {"titulo": "Libreta de Direcciones", "roles": {CLIENTE, MAYORISTA}},
     "lista-de-deseos": {"titulo": "Mi Lista de Deseos",     "roles": {CLIENTE}},
     "pedido-reciente": {"titulo": "Mi Pedido Reciente",     "roles": {CLIENTE, MAYORISTA}},
-    "empresa":         {"titulo": "Datos de mi Empresa",    "roles": {MAYORISTA}},
-    "solicitud":       {"titulo": "Estado de mi Solicitud", "roles": {MAYORISTA}},
-    "cotizaciones":    {"titulo": "Mis Cotizaciones",       "roles": {MAYORISTA}},
+    "empresa":         {"titulo": "Datos de mi Empresa",    "roles": {MAYORISTA}, "url_name": "mayoristas:mi_empresa"},
+    "solicitud":       {"titulo": "Estado de mi Solicitud", "roles": {MAYORISTA}, "url_name": "mayoristas:mi_solicitud"},
+    "cotizaciones":    {"titulo": "Mis Cotizaciones",       "roles": {MAYORISTA}, "url_name": "mayoristas:mis_cotizaciones"},
 }
 
 # Tarjetas de la página «Mi cuenta», EN EL ORDEN en que se ven (debajo de «Mi perfil»).
@@ -51,9 +56,11 @@ TARJETAS = (
      "vacio": "Aún no tienes productos en tu lista de deseos.", "roles": {CLIENTE}},
     # ── Mayorista ──
     {"slug": "empresa", "titulo": "Datos de mi Empresa", "icono": "empresa", "enlace": "Ver datos",
-     "vacio": "Aún no has registrado los datos de tu empresa.", "roles": {MAYORISTA}},
+     "ayuda": "Consulta los datos comerciales vigentes de tu empresa.",
+     "vacio": "Revisa aquí la información registrada de tu negocio.", "roles": {MAYORISTA}},
     {"slug": "solicitud", "titulo": "Estado de mi Solicitud", "icono": "solicitud", "enlace": "Ver estado",
-     "vacio": "Aún no hay una solicitud registrada.", "roles": {MAYORISTA}},
+     "ayuda": "Consulta el estado y documentación de tu acceso mayorista.",
+     "vacio": "Accede aquí al detalle de tu solicitud.", "roles": {MAYORISTA}},
     {"slug": "cotizaciones", "titulo": "Mis Cotizaciones", "icono": "cotizaciones", "enlace": "Ver todo",
      "vacio": "Aún no tienes cotizaciones.", "roles": {MAYORISTA}},
     {"slug": "pedido-reciente", "titulo": "Mis Pedidos", "icono": "pedidos", "enlace": "Ver todo",
@@ -63,9 +70,27 @@ TARJETAS = (
 )
 
 
+def url_para_seccion(slug):
+    """Resuelve la URL de una sección sin acoplar `usuarios` a otras apps."""
+    pagina = PAGINAS.get(slug) or {}
+    url_name = pagina.get("url_name")
+    if url_name:
+        try:
+            return reverse(url_name)
+        except NoReverseMatch:
+            pass
+    return reverse("usuarios:seccion_cuenta", kwargs={"clave": slug})
+
+
 def tarjetas_para(usuario):
     """Tarjetas que le corresponden a este usuario, en el orden de la página."""
-    return [t for t in TARJETAS if usuario.rol_efectivo in t["roles"]]
+    resultado = []
+    for tarjeta in TARJETAS:
+        if usuario.rol_efectivo in tarjeta["roles"]:
+            copia = dict(tarjeta)
+            copia["url"] = url_para_seccion(tarjeta["slug"])
+            resultado.append(copia)
+    return resultado
 
 
 def pagina_para(usuario, slug):
