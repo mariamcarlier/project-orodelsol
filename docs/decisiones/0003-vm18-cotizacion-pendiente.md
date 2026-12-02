@@ -107,3 +107,28 @@ que rehacerlas:
 
 Con esas cinco respuestas, la Alternativa A es trabajo de una historia
 pequeña y las otras dos son historias propias con sus criterios.
+
+---
+
+## Nota de evolución y corrección de trazabilidad (2026-12-02)
+
+Se conserva intacto el texto histórico superior como registro de la decisión tomada
+el 2026-11-19. En la auditoría arquitectónica y la implementación controlada de la
+épica **Gestión Mayorista** (rama `mayoristas-epica`) se aclaró y corrigió la
+trazabilidad frente a las historias oficiales de Jira:
+
+1. **VM-03 (`JODS-97` — Consultar catálogo mayorista):** comprende el catálogo
+   B2B, el detalle de producto (`DetalleProductoMayoristaView`) y el cálculo
+   orientativo de precio de referencia en pantalla (Alternativa A descrita arriba).
+   El archivo histórico `mayoristas/tests/test_vm18_detalle.py` conserva su nombre
+   por compatibilidad, pero corresponde funcionalmente a **VM-03 (`JODS-97`)**.
+2. **VM-18 (`JODS-112` — Registrar observaciones comerciales):** corresponde
+   exclusivamente al registro interno de observaciones comerciales sobre clientes
+   mayoristas (`ObservacionComercial`), nunca visible para el rol `MAYORISTA`.
+3. **VM-04 (`JODS-98` — Solicitar cotización personalizada):** implementa el ciclo
+   de solicitudes de cotización (`SolicitudCotizacion` e `ItemSolicitudCotizacion`)
+   con instantáneas de precio orientativo calculadas siempre en servidor (DEC-03),
+   sin descontar ni reservar inventario y sin generar pedidos ni ventas. La máquina
+   de estados definitiva y las reglas de caducidad comercial siguen marcadas como
+   pendientes de confirmación por negocio (ver ADR `0004`).
+
