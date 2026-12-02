@@ -25,20 +25,8 @@ auth_urlpatterns = [
 urlpatterns = [
     path("configuracion/", include("configuracion.urls")),
     path("admin/", admin.site.urls),
-    path(
-        "accounts/login/",
-        LoginView.as_view(form_class=RateLimitedAuthenticationForm),
-        name="login",
-    ),
-    path(
-        "accounts/password_reset/",
-        PasswordResetView.as_view(
-            form_class=HostAwarePasswordResetForm,
-            subject_template_name="registration/password_reset_subject.txt",
-            html_email_template_name="registration/password_reset_email_html.html",
-        ),
-        name="password_reset",
-    ),
+    path("accounts/login/",LoginView.as_view(form_class=RateLimitedAuthenticationForm),name="login",),
+    path("accounts/password_reset/",PasswordResetView.as_view(form_class=HostAwarePasswordResetForm,subject_template_name="registration/password_reset_subject.txt",html_email_template_name="registration/password_reset_email_html.html",),name="password_reset",),
     path("accounts/", include(auth_urlpatterns)),
     path("", include("core.urls")),
     path("usuario/", include("usuarios.urls")),
