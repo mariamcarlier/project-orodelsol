@@ -103,29 +103,38 @@ function showStoreNotice(message) {
   }, 3500);
 }
 
-/* ─── Umbrales de scroll ─── */
+/* ─── Umbrales de scroll con histéresis ─── */
 const SCROLL = {
-  COMPACT:  80,   /* header se compacta */
-  HIDE_NAV: 120,  /* barra de categorías se oculta */
+  COMPACT_ENTER: 96, /* activa estado compacto al bajar */
+  COMPACT_EXIT:  32, /* desactiva estado compacto al volver arriba */
 };
+let headerCompact = false;
+let headerScrollRafId = null;
 
 
 /* ════════════════════════════════════════════════════════
    1. HEADER SCROLL
-   Compacta el header y oculta la barra de categorías
+   Compacta visualmente el header sin alterar la altura del flujo
    ════════════════════════════════════════════════════════ */
 function handleHeaderScroll() {
+  if (!DOM.siteHeader) return;
   const scrollY = window.scrollY;
 
-  /* Header compacto */
-  if (DOM.siteHeader) {
-    DOM.siteHeader.classList.toggle('is-compact', scrollY > SCROLL.COMPACT);
+  if (!headerCompact && scrollY > SCROLL.COMPACT_ENTER) {
+    headerCompact = true;
+    DOM.siteHeader.classList.add('is-compact');
+  } else if (headerCompact && scrollY < SCROLL.COMPACT_EXIT) {
+    headerCompact = false;
+    DOM.siteHeader.classList.remove('is-compact');
   }
+}
 
-  /* Barra de categorías oculta */
-  if (DOM.categoryBar) {
-    DOM.categoryBar.classList.toggle('is-hidden', scrollY > SCROLL.HIDE_NAV);
-  }
+function scheduleHeaderScroll() {
+  if (headerScrollRafId !== null) return;
+  headerScrollRafId = window.requestAnimationFrame(() => {
+    headerScrollRafId = null;
+    handleHeaderScroll();
+  });
 }
 
 
@@ -605,7 +614,7 @@ function initPasswordVisibility() {
    ════════════════════════════════════════════════════════ */
 function initEvents() {
   /* Scroll */
-  window.addEventListener('scroll', handleHeaderScroll, { passive: true });
+  window.addEventListener('scroll', scheduleHeaderScroll, { passive: true });
 
   /* Sidebar */
   if (DOM.menuToggle)   DOM.menuToggle.addEventListener('click', openSidebar);

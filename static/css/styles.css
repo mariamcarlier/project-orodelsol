@@ -31,7 +31,7 @@ body {
   font-family: var(--font-body);
   background: var(--color-white);
   color: var(--color-text-dark);
-  overflow-x: hidden;
+  overflow-x: clip;
   line-height: 1.65;
   -webkit-font-smoothing: antialiased;
   display: flex;
