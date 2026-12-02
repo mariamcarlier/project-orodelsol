@@ -131,4 +131,3 @@ trazabilidad frente a las historias oficiales de Jira:
    sin descontar ni reservar inventario y sin generar pedidos ni ventas. La máquina
    de estados definitiva y las reglas de caducidad comercial siguen marcadas como
    pendientes de confirmación por negocio (ver ADR `0004`).
-

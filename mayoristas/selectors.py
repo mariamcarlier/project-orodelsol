@@ -213,7 +213,7 @@ def tramo_definido_para_cantidad(cantidad, *, solo_configurados=False):
     """Tramo cuyo RANGO contiene la cantidad, tenga porcentaje o no.
 
     Existe por una diferencia que la pantalla de VM-03 (JODS-97) necesita distinguir y
-    que `tramo_para_cantidad` no puede expresar:    
+    que `tramo_para_cantidad` no puede expresar:
 
     - «no hay ningún tramo definido para 5 unidades» → el mínimo del primer tramo se lee de la configuración y se avisa de que no se alcanza.
     - «hay un tramo definido para 25 unidades, pero nadie le puso cifra» → precio base y «Sin descuento definido» (DEC-18).
