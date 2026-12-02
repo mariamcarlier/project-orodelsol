@@ -1,35 +1,26 @@
-{% extends "base.html" %}
+{% extends plantilla_base|default:"base.html" %}
 {% load static %}
 
 {% comment %}
   VM-19 · Documentos de una solicitud (JODS-113).
 
-  Reglas que esta pantalla hace visibles:
-
-  - DEC-09: SOLO administración ve el formulario de subida. El mayorista
-    entra a consultar y descargar, y no se le enseña un control que no puede
-    usar.
-  - DEC-10: no hay ni un solo enlace directo a un archivo. Todas las
-    descargas pasan por `mayoristas:descargar_documento`, que comprueba
-    permisos en cada petición.
-  - DEC-11: no hay botón de «borrar» en la lista. Retirar un documento es
-    una acción deliberada de administración desde el panel, no algo que se
-    pulse por error.
-  - DEC-16: si no hay tipos configurados, el desplegable lo dice y el
-    formulario sigue funcionando (el tipo es opcional). No se inventa una
-    lista de documentos exigidos.
+  Híbrida sin duplicación:
+  - Si entra personal autorizado desde el panel, hereda `admin_custom/base_dashboard.html`.
+  - Si entra el titular desde su cuenta, hereda `base.html`.
 {% endcomment %}
 
 {% block title %}Documentos · {{ solicitud.nombre_comercial }} | Oro del Sol{% endblock %}
 
 {% block extra_css %}
+{% if not en_panel_admin %}
 <link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=6">
 <link rel="stylesheet" href="{% static 'css/dashboard-enhancements.css' %}?v=6">
+{% endif %}
 <link rel="stylesheet" href="{% static 'css/mayoristas.css' %}?v=4">
 {% endblock %}
 
 {% block content %}
-<section class="b2b-page b2b-documentos" aria-labelledby="b2b-doc-title">
+<section class="{% if en_panel_admin %}dashboard-section {% endif %}b2b-page b2b-documentos" aria-labelledby="b2b-doc-title">
 
   <div class="b2b-page__intro">
     <span class="eyebrow">Documentación</span>
@@ -40,14 +31,16 @@
     </p>
   </div>
 
-  {% include "mayoristas/_migas.html" %}
+  {% if not en_panel_admin %}
+    {% include "mayoristas/_migas.html" %}
 
-  {% if messages %}
-    <ul class="b2b-mensajes" role="status">
-      {% for message in messages %}
-        <li class="b2b-mensajes__item b2b-mensajes__item--{{ message.tags }}">{{ message }}</li>
-      {% endfor %}
-    </ul>
+    {% if messages %}
+      <ul class="b2b-mensajes" role="status">
+        {% for message in messages %}
+          <li class="b2b-mensajes__item b2b-mensajes__item--{{ message.tags }}">{{ message }}</li>
+        {% endfor %}
+      </ul>
+    {% endif %}
   {% endif %}
 
   {% comment %}
@@ -101,9 +94,9 @@
     <div class="b2b-card b2b-card--empty">
       <h2 class="b2b-card__title">Todavía no hay documentos</h2>
       <p class="b2b-card__text">
-        {% if es_admin %}
+        {% if puede_subir %}
           Adjunte aquí los documentos que reciba del mayorista. Solo
-          administración puede subirlos, y quedan en almacenamiento privado.
+          personal autorizado puede subirlos, y quedan en almacenamiento privado.
         {% else %}
           Cuando administración adjunte la documentación de su solicitud,
           aparecerá en esta página. No hace falta que envíe nada por correo.
@@ -113,11 +106,11 @@
   {% endif %}
 
   {% comment %}
-    Formulario de subida: SOLO para administración (DEC-09). `enctype`
-    multipart es imprescindible; sin él el navegador envía el nombre del
-    archivo y no el archivo.
+    Formulario de subida: SOLO para personal con permiso de escritura (DEC-09).
+    `enctype` multipart es imprescindible; sin él el navegador envía el nombre
+    del archivo y no el archivo.
   {% endcomment %}
-  {% if es_admin %}
+  {% if puede_subir %}
     <div class="b2b-card">
       <h2 class="b2b-card__title">Adjuntar un documento</h2>
       <p class="b2b-card__text">
@@ -159,7 +152,11 @@
   {% endif %}
 
   <p class="b2b-page__back">
-    <a href="{% url 'mayoristas:mi_solicitud' %}">Volver al estado de mi cuenta</a>
+    {% if volver_a_revision %}
+      <a href="{% url 'mayoristas:revision' solicitud.pk %}">← Volver a la ficha de revisión</a>
+    {% else %}
+      <a href="{% url 'mayoristas:mi_solicitud' %}">Volver al estado de mi cuenta</a>
+    {% endif %}
   </p>
 </section>
 {% endblock %}

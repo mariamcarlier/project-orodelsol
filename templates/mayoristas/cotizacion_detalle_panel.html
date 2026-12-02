@@ -1,0 +1,189 @@
+{% extends "admin_custom/base_dashboard.html" %}
+{% load static %}
+
+{% block title %}Cotización #{{ cotizacion.pk }} · Gestión mayorista | Oro del Sol{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/mayoristas.css' %}?v=4">
+{% endblock %}
+
+{% block content %}
+<section class="dashboard-section b2b-page" aria-labelledby="b2b-cot-panel-title">
+
+  <header class="b2b-bandeja__head">
+    <div>
+      <span class="eyebrow">Solicitud de cotización · VM-04</span>
+      <h1 id="b2b-cot-panel-title" class="heading">Cotización #{{ cotizacion.pk }}</h1>
+      <p class="body-text">
+        Cliente: <strong>{{ cotizacion.cliente.nombre_comercial }}</strong> (NIT {{ cotizacion.cliente.nit }})
+        · Estado: <strong>{{ cotizacion.get_estado_display }}</strong>
+        · Solicitada el {{ cotizacion.creado_en|date:"d/m/Y H:i" }}
+      </p>
+    </div>
+  </header>
+
+  <div class="b2b-card b2b-card--datos">
+    <h2 class="b2b-card__title">Resumen de la solicitud</h2>
+    <dl class="b2b-datos">
+      <div class="b2b-datos__item">
+        <dt>Cliente mayorista</dt>
+        <dd>
+          {{ cotizacion.cliente.nombre_comercial }}
+          {% if puede_ver_cliente %}
+            · <a href="{% url 'mayoristas:cliente_detalle' cotizacion.cliente_id %}">Ver ficha 360°</a>
+          {% endif %}
+        </dd>
+      </div>
+      <div class="b2b-datos__item">
+        <dt>Estado</dt>
+        <dd>{{ cotizacion.get_estado_display }}</dd>
+      </div>
+      <div class="b2b-datos__item">
+        <dt>Atendido por</dt>
+        <dd>{% if cotizacion.atendido_por %}{{ cotizacion.atendido_por.nombre_visible }}{% else %}Sin asignar{% endif %}</dd>
+      </div>
+      {% if plazo %}
+        <div class="b2b-datos__item">
+          <dt>Plazo orientativo (24–48 h hábiles)</dt>
+          <dd>{{ plazo.desde|date:"d/m/Y" }} – {{ plazo.hasta|date:"d/m/Y" }} · {{ plazo.aviso }}</dd>
+        </div>
+      {% endif %}
+      {% if cotizacion.notas_cliente %}
+        <div class="b2b-datos__item">
+          <dt>Comentarios del cliente</dt>
+          <dd>{{ cotizacion.notas_cliente|linebreaksbr }}</dd>
+        </div>
+      {% endif %}
+      {% if cotizacion.respuesta_comercial %}
+        <div class="b2b-datos__item">
+          <dt>Respuesta comercial visible al cliente</dt>
+          <dd>{{ cotizacion.respuesta_comercial|linebreaksbr }}</dd>
+        </div>
+      {% endif %}
+    </dl>
+  </div>
+
+  <div class="b2b-card">
+    <h2 class="b2b-card__title">Ítems solicitados (referencia calculada en servidor)</h2>
+    <div class="dashboard-table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th scope="col">Producto / variante</th>
+            <th scope="col">Cantidad</th>
+            <th scope="col">Base ref.</th>
+            <th scope="col">Descuento ref.</th>
+            <th scope="col">Unitario ref.</th>
+            <th scope="col">Subtotal orientativo</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in cotizacion.items.all %}
+            <tr>
+              <td>
+                <strong>{{ item.variante.producto.nombre }}</strong>
+                {% if item.variante.talla %} · Talla {{ item.variante.talla }}{% endif %}
+                {% if item.variante.material %} · {{ item.variante.material }}{% endif %}
+                {% if item.variante.sku %} ({{ item.variante.sku }}){% endif %}
+              </td>
+              <td>{{ item.cantidad }} u.</td>
+              <td>COP ${{ item.precio_base_referencia|floatformat:0 }}</td>
+              <td>
+                {% if item.porcentaje_referencia is not None %}
+                  {{ item.porcentaje_referencia|floatformat:"-2" }} %
+                {% else %}
+                  Sin descuento definido
+                {% endif %}
+              </td>
+              <td>COP ${{ item.precio_unitario_referencia|floatformat:0 }}</td>
+              <td><strong>COP ${{ item.subtotal_referencia|floatformat:0 }}</strong></td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <p class="b2b-card__text">
+      <strong>Total orientativo: COP ${{ cotizacion.total_orientativo|floatformat:0 }}</strong>
+      ({{ cotizacion.cantidad_total }} unidades). No descuenta ni reserva inventario.
+    </p>
+  </div>
+
+  {% if puede_editar_estado and form_gestion %}
+    <div class="b2b-card" id="gestion-cotizacion">
+      <h2 class="b2b-card__title">Gestionar estado comercial</h2>
+      <p class="b2b-card__note" role="note">
+        Flujo provisional de estados (Pendiente → En revisión → Atendida → Cerrada) pendiente de confirmación comercial definitiva sobre caducidad y cierres.
+      </p>
+      <form method="post"
+            action="{% url 'mayoristas:cotizacion_gestionar' cotizacion.pk %}"
+            class="dashboard-form">
+        {% csrf_token %}
+        {% for field in form_gestion %}
+          <div class="dashboard-field">
+            <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+            {{ field }}
+            {% for error in field.errors %}
+              <span class="dashboard-error">{{ error }}</span>
+            {% endfor %}
+          </div>
+        {% endfor %}
+        {% for error in form_gestion.non_field_errors %}
+          <span class="dashboard-error">{{ error }}</span>
+        {% endfor %}
+        <button type="submit" class="dashboard-button">Actualizar solicitud</button>
+      </form>
+    </div>
+  {% endif %}
+
+  {% if puede_ver_observaciones %}
+    <div class="b2b-card" id="observaciones-cotizacion">
+      <h2 class="b2b-card__title">Observaciones comerciales internas vinculadas</h2>
+      <p class="b2b-card__note" role="note">
+        Uso interno exclusivo del equipo comercial. Nunca es visible para el cliente mayorista.
+      </p>
+      {% if observaciones %}
+        <ol class="b2b-observaciones">
+          {% for obs in observaciones %}
+            <li class="b2b-observaciones__item">
+              <p class="b2b-observaciones__meta">
+                <strong>{{ obs.creado_en|date:"d/m/Y H:i" }}</strong>
+                · {% if obs.autor %}{{ obs.autor.nombre_visible }}{% else %}Usuario no disponible{% endif %}
+              </p>
+              <p class="b2b-observaciones__texto">{{ obs.contenido|linebreaksbr }}</p>
+            </li>
+          {% endfor %}
+        </ol>
+      {% else %}
+        <p class="b2b-card__text">No hay observaciones internas vinculadas a esta cotización.</p>
+      {% endif %}
+
+      {% if puede_registrar_observacion and form_observacion %}
+        <form method="post"
+              action="{% url 'mayoristas:cliente_observacion_crear' cotizacion.cliente_id %}"
+              class="dashboard-form">
+          {% csrf_token %}
+          <input type="hidden" name="cotizacion_id" value="{{ cotizacion.pk }}">
+          {% for field in form_observacion %}
+            <div class="dashboard-field">
+              <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+              {{ field }}
+              {% for error in field.errors %}
+                <span class="dashboard-error">{{ error }}</span>
+              {% endfor %}
+            </div>
+          {% endfor %}
+          {% for error in form_observacion.non_field_errors %}
+            <span class="dashboard-error">{{ error }}</span>
+          {% endfor %}
+          <button type="submit" class="dashboard-button">Registrar observación interna</button>
+        </form>
+      {% endif %}
+    </div>
+  {% endif %}
+
+  <p class="b2b-page__back">
+    <a href="{% url 'mayoristas:cotizaciones_bandeja' %}">← Volver a solicitudes de cotización</a>
+  </p>
+
+</section>
+{% endblock %}

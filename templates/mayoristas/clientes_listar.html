@@ -1,0 +1,121 @@
+{% extends "admin_custom/base_dashboard.html" %}
+{% load static %}
+
+{% block title %}Clientes mayoristas | Joyas Oro del Sol{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/mayoristas.css' %}?v=4">
+{% endblock %}
+
+{% block content %}
+<section class="dashboard-section b2b-bandeja" aria-labelledby="b2b-clientes-title">
+
+  <header class="b2b-bandeja__head">
+    <div>
+      <span class="eyebrow">Gestión mayorista</span>
+      <h1 id="b2b-clientes-title" class="heading">Clientes <em>mayoristas</em></h1>
+      <p class="body-text">
+        Directorio de empresas y distribuidores con relación comercial aprobada.
+        Abre cada ficha para consultar sus datos vigentes y su información asociada.
+      </p>
+    </div>
+  </header>
+
+  {% if inconsistencias.caso_b_mayoristas_sin_solicitud or inconsistencias.caso_c_contradictorios %}
+    <div class="b2b-aviso b2b-aviso--pendiente" role="note">
+      <strong>Revisión administrativa pendiente:</strong>
+      {% if inconsistencias.caso_b_mayoristas_sin_solicitud %}
+        {{ inconsistencias.caso_b_mayoristas_sin_solicitud }} cuenta(s) con rol MAYORISTA sin solicitud aprobada (Caso B).
+      {% endif %}
+      {% if inconsistencias.caso_c_contradictorios %}
+        {{ inconsistencias.caso_c_contradictorios }} registro(s) con datos contradictorios (Caso C).
+      {% endif %}
+      Estos casos no se crean ni se corrigen automáticamente y requieren revisión manual.
+    </div>
+  {% endif %}
+
+  <nav class="b2b-filtros" aria-label="Filtrar clientes por estado comercial">
+    <a class="b2b-filtro{% if not estado_filtro %} b2b-filtro--activo{% endif %}"
+       href="{% url 'mayoristas:clientes_lista' %}{% if busqueda %}?q={{ busqueda|urlencode }}{% endif %}"
+       {% if not estado_filtro %}aria-current="page"{% endif %}>
+      Todos <span class="b2b-filtro__num">{{ resumen.TODOS }}</span>
+    </a>
+    {% for codigo, etiqueta in estados %}
+      <a class="b2b-filtro{% if estado_filtro == codigo %} b2b-filtro--activo{% endif %}"
+         href="{% url 'mayoristas:clientes_lista' %}?estado={{ codigo }}{% if busqueda %}&q={{ busqueda|urlencode }}{% endif %}"
+         {% if estado_filtro == codigo %}aria-current="page"{% endif %}>
+        {{ etiqueta }}
+        <span class="b2b-filtro__num">{% if codigo == 'ACTIVO' %}{{ resumen.ACTIVO }}{% else %}{{ resumen.SUSPENDIDO }}{% endif %}</span>
+      </a>
+    {% endfor %}
+  </nav>
+
+  <form class="b2b-buscar" method="get" action="{% url 'mayoristas:clientes_lista' %}" role="search">
+    {% if estado_filtro %}<input type="hidden" name="estado" value="{{ estado_filtro }}">{% endif %}
+    <label for="b2b-clientes-q">Buscar por negocio, NIT, representante, ciudad o correo</label>
+    <div class="b2b-buscar__fila">
+      <input id="b2b-clientes-q" type="search" name="q" value="{{ busqueda }}"
+             placeholder="Joyería Aurora, 900123456…" autocomplete="off">
+      <button class="dashboard-button" type="submit">Buscar</button>
+      {% if busqueda or estado_filtro %}
+        <a class="b2b-buscar__limpiar" href="{% url 'mayoristas:clientes_lista' %}">Limpiar</a>
+      {% endif %}
+    </div>
+  </form>
+
+  <div class="dashboard-table-wrap" role="region" aria-label="Directorio de clientes mayoristas" tabindex="0">
+    <table class="data-table b2b-tabla">
+      <caption class="sr-only">Clientes mayoristas registrados</caption>
+      <thead>
+        <tr>
+          <th scope="col">Negocio</th>
+          <th scope="col">NIT o cédula</th>
+          <th scope="col">Representante</th>
+          <th scope="col">Ciudad</th>
+          <th scope="col">Estado</th>
+          <th scope="col">Aprobado</th>
+          <th scope="col"><span class="sr-only">Acciones</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for cliente in clientes %}
+          <tr>
+            <td data-etiqueta="Negocio">
+              <strong>{{ cliente.nombre_comercial }}</strong>
+              <span class="b2b-tabla__sub">{{ cliente.usuario.email }}</span>
+            </td>
+            <td data-etiqueta="NIT o cédula">{{ cliente.nit }}</td>
+            <td data-etiqueta="Representante">{{ cliente.representante_legal }}</td>
+            <td data-etiqueta="Ciudad">{{ cliente.ciudad }}</td>
+            <td data-etiqueta="Estado">{{ cliente.get_estado_comercial_display }}</td>
+            <td data-etiqueta="Aprobado">
+              {% if cliente.aprobado_en %}{{ cliente.aprobado_en|date:"d/m/Y" }}{% else %}—{% endif %}
+            </td>
+            <td class="b2b-tabla__accion">
+              <a class="dashboard-button dashboard-button--secondary"
+                 href="{% url 'mayoristas:cliente_detalle' cliente.pk %}">
+                Ver ficha
+              </a>
+            </td>
+          </tr>
+        {% empty %}
+          <tr>
+            <td colspan="7" class="b2b-tabla__vacio">
+              <p><strong>No hay clientes mayoristas para mostrar.</strong></p>
+              <p>
+                {% if busqueda or estado_filtro %}
+                  No encontramos coincidencias con los filtros actuales.
+                  <a href="{% url 'mayoristas:clientes_lista' %}">Ver todos</a>.
+                {% else %}
+                  Cuando se apruebe una solicitud de acceso mayorista, el cliente aparecerá aquí.
+                {% endif %}
+              </p>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+</section>
+{% endblock %}

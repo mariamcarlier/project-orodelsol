@@ -16,8 +16,13 @@ from django.urls import reverse
 from django.utils.html import format_html
 
 from .models import (
+    ClienteMayorista,
+    CondicionComercialMayorista,
     DiaNoHabil,
     DocumentoSolicitud,
+    ItemSolicitudCotizacion,
+    ObservacionComercial,
+    SolicitudCotizacion,
     SolicitudMayorista,
     TipoDocumento,
     TramoPrecioReferencia,
@@ -84,13 +89,45 @@ class SolicitudMayoristaAdmin(admin.ModelAdmin):
         return False
 
 
+@admin.register(ClienteMayorista)
+class ClienteMayoristaAdmin(admin.ModelAdmin):
+    """Relación comercial activa del mayorista aprobado.
+
+    Los campos de trazabilidad de la aprobación son solo lectura para preservar el vínculo auditable con la solicitud aprobada.
+    """
+
+    list_display = (
+        "nombre_comercial",
+        "nit",
+        "ciudad",
+        "estado_comercial",
+        "usuario",
+        "aprobado_en",
+    )
+    list_filter = ("estado_comercial", "tipo_persona", "ciudad")
+    search_fields = (
+        "nombre_comercial",
+        "nit",
+        "representante_legal",
+        "ciudad",
+        "correo",
+        "usuario__email",
+    )
+    list_select_related = ("usuario", "solicitud_origen", "aprobado_por")
+    readonly_fields = (
+        "solicitud_origen",
+        "aprobado_por",
+        "aprobado_en",
+        "creado_en",
+        "actualizado_en",
+    )
+
+
 @admin.register(TramoPrecioReferencia)
 class TramoPrecioReferenciaAdmin(admin.ModelAdmin):
     """Configuración de los tramos B2B (DEC-02).
 
-    El porcentaje se deja VACÍO a propósito: es una decisión comercial, no una
-    decisión técnica. Mientras esté vacío el tramo no se aplica y el catálogo
-    avisa «Tramos pendientes de configuración» (DEC-18).
+    El porcentaje se deja VACÍO a propósito: es una decisión comercial, no una decisión técnica. Mientras esté vacío el tramo no se aplica y el catálogo avisa «Tramos pendientes de configuración» (DEC-18).
     """
 
     list_display = (
@@ -110,6 +147,25 @@ class TramoPrecioReferenciaAdmin(admin.ModelAdmin):
         return ()
 
 
+@admin.register(CondicionComercialMayorista)
+class CondicionComercialMayoristaAdmin(admin.ModelAdmin):
+    """Condiciones comerciales particulares por `ClienteMayorista` (VM-16)."""
+
+    list_display = (
+        "cliente",
+        "porcentaje_descuento",
+        "cantidad_minima",
+        "vigente_desde",
+        "vigente_hasta",
+        "activa",
+        "actualizado_en",
+    )
+    list_filter = ("activa",)
+    search_fields = ("cliente__nombre_comercial", "cliente__nit", "notas")
+    list_select_related = ("cliente", "actualizado_por")
+    readonly_fields = ("actualizado_por", "creado_en", "actualizado_en")
+
+
 @admin.register(DiaNoHabil)
 class DiaNoHabilAdmin(admin.ModelAdmin):
     """Calendario de festivos para el SLA de 24–48 h hábiles (RN-VM-06)."""
@@ -127,8 +183,7 @@ class DiaNoHabilAdmin(admin.ModelAdmin):
 
 @admin.register(TipoDocumento)
 class TipoDocumentoAdmin(admin.ModelAdmin):
-    """Tipos documentales (DEC-16). El administrador los crea cuando los
-    defina comercial; no se siembra ninguno."""
+    """Tipos documentales (DEC-16). El administrador los crea cuando los defina comercial; no se siembra ninguno."""
 
     list_display = ("nombre", "obligatorio", "activo", "documentos_recibidos")
     list_filter = ("obligatorio", "activo")
@@ -144,9 +199,7 @@ class TipoDocumentoAdmin(admin.ModelAdmin):
 class DocumentoSolicitudAdmin(admin.ModelAdmin):
     """Documentos adjuntos.
 
-    El archivo NO es un enlace a un medio público: `descargar` apunta a la
-    vista autorizada, para que ni siquiera desde el admin se genere una URL
-    servible del almacén privado (DEC-10).
+    El archivo NO es un enlace a un medio público: `descargar` apunta a la vista autorizada, para que ni siquiera desde el admin se genere una URL servible del almacén privado (DEC-10).
     """
 
     list_display = ("nombre_original", "solicitud", "tipo", "subido_en", "descargar")
@@ -161,3 +214,69 @@ class DocumentoSolicitudAdmin(admin.ModelAdmin):
             return "—"
         url = reverse("mayoristas:descargar_documento", args=[obj.pk])
         return format_html('<a href="{}">Descargar</a>', url)
+
+
+# ═══════════════════════════════════════════════════════════════════════
+# VM-18 (JODS-112) · Observaciones comerciales internas
+# ═══════════════════════════════════════════════════════════════════════
+
+
+@admin.register(ObservacionComercial)
+class ObservacionComercialAdmin(admin.ModelAdmin):
+    """Observaciones internas de seguimiento comercial (historial auditable)."""
+
+    list_display = ("cliente", "cotizacion", "autor", "creado_en", "extracto")
+    list_filter = ("creado_en",)
+    search_fields = (
+        "cliente__nombre_comercial",
+        "cliente__nit",
+        "contenido",
+        "autor__username",
+        "autor__email",
+    )
+    readonly_fields = ("autor", "creado_en")
+    autocomplete_fields = ("cliente", "cotizacion")
+
+    @admin.display(description="Observación")
+    def extracto(self, obj):
+        texto = obj.contenido or ""
+        return f"{texto[:80]}…" if len(texto) > 80 else texto
+
+    def save_model(self, request, obj, form, change):
+        if not change and not obj.autor_id:
+            obj.autor = request.user
+        super().save_model(request, obj, form, change)
+
+
+# ═══════════════════════════════════════════════════════════════════════
+# VM-04 (JODS-98) · Solicitudes de cotización personalizada
+# ═══════════════════════════════════════════════════════════════════════
+
+
+class ItemSolicitudCotizacionInline(admin.TabularInline):
+    model = ItemSolicitudCotizacion
+    extra = 0
+    readonly_fields = (
+        "variante",
+        "cantidad",
+        "precio_base_referencia",
+        "porcentaje_referencia",
+        "precio_unitario_referencia",
+        "subtotal_referencia",
+        "origen_descuento",
+    )
+    can_delete = False
+
+
+@admin.register(SolicitudCotizacion)
+class SolicitudCotizacionAdmin(admin.ModelAdmin):
+    list_display = ("id", "cliente", "estado", "atendido_por", "creado_en")
+    list_filter = ("estado", "creado_en")
+    search_fields = (
+        "id",
+        "cliente__nombre_comercial",
+        "cliente__nit",
+        "notas_cliente",
+    )
+    readonly_fields = ("cliente", "creado_en", "actualizado_en")
+    inlines = (ItemSolicitudCotizacionInline,)

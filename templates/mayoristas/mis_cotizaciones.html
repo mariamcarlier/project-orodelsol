@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Mis cotizaciones | Oro del Sol{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/mayoristas.css' %}?v=4">
+{% endblock %}
+
+{% block content %}
+<section class="b2b-page" aria-labelledby="b2b-cotizaciones-title">
+
+  <div class="b2b-page__intro">
+    <span class="eyebrow">Mi cuenta mayorista</span>
+    <h1 id="b2b-cotizaciones-title" class="heading">Mis cotizaciones</h1>
+    <p class="body-text">
+      Solicita cotizaciones personalizadas y consulta el estado de seguimiento
+      de tus requerimientos comerciales.
+    </p>
+  </div>
+
+  {% include "mayoristas/_migas.html" %}
+
+  {% if requiere_regularizacion %}
+    <div class="b2b-card" role="status">
+      <h2 class="b2b-card__title">Regularización comercial requerida</h2>
+      <p class="b2b-card__text">{{ mensaje_regularizacion }}</p>
+      <p class="b2b-card__actions">
+        <a class="btn btn--secondary" href="{% url 'mayoristas:catalogo' %}">Ver catálogo mayorista</a>
+        <a class="btn btn--secondary" href="{% url 'usuarios:perfil' %}">Volver a Mi cuenta</a>
+      </p>
+    </div>
+  {% else %}
+    {% if not cliente_activo %}
+      <p class="b2b-aviso b2b-aviso--pendiente" role="note">
+        Tu perfil comercial mayorista se encuentra <strong>{{ cliente.get_estado_comercial_display }}</strong>.
+        Puedes consultar tu historial, pero no registrar nuevas solicitudes hasta su reactivación.
+      </p>
+    {% else %}
+      <p class="b2b-card__actions">
+        <a class="btn btn--primary" href="{% url 'mayoristas:solicitar_cotizacion' %}">
+          Solicitar cotización personalizada
+        </a>
+        <a class="btn btn--secondary" href="{% url 'mayoristas:catalogo' %}">
+          Ir al catálogo mayorista
+        </a>
+      </p>
+    {% endif %}
+
+    {% if cotizaciones %}
+      <div class="b2b-card">
+        <h2 class="b2b-card__title">Historial de solicitudes</h2>
+        <div class="dashboard-table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th scope="col">Solicitud</th>
+                <th scope="col">Fecha</th>
+                <th scope="col">Estado</th>
+                <th scope="col">Ítems</th>
+                <th scope="col">Total orientativo</th>
+                <th scope="col">Plazo orientativo</th>
+                <th scope="col"><span class="sr-only">Detalle</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for cot in cotizaciones %}
+                <tr>
+                  <td>#{{ cot.pk }}</td>
+                  <td>{{ cot.creado_en|date:"d/m/Y H:i" }}</td>
+                  <td><strong>{{ cot.get_estado_display }}</strong></td>
+                  <td>{{ cot.cantidad_total }} u.</td>
+                  <td>COP ${{ cot.total_orientativo|floatformat:0 }}</td>
+                  <td>
+                    {% if cot.plazo %}
+                      {{ cot.plazo.desde|date:"d/m/Y" }} – {{ cot.plazo.hasta|date:"d/m/Y" }}
+                    {% else %}
+                      —
+                    {% endif %}
+                  </td>
+                  <td>
+                    <a href="{% url 'mayoristas:mi_cotizacion_detalle' cot.pk %}">Ver detalle</a>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <p class="b2b-card__note" role="note">
+          <strong>Precio de referencia — sujeto a cotización.</strong>
+          Los valores mostrados son orientativos y no constituyen un pedido ni reserva de inventario.
+        </p>
+      </div>
+    {% else %}
+      <div class="b2b-card">
+        <p class="b2b-card__text">Aún no has registrado solicitudes de cotización personalizada.</p>
+      </div>
+    {% endif %}
+  {% endif %}
+
+  <p class="b2b-page__back">
+    <a href="{% url 'usuarios:perfil' %}">← Volver a Mi cuenta</a>
+  </p>
+
+</section>
+{% endblock %}

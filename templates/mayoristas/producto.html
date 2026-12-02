@@ -2,7 +2,7 @@
 {% load static %}
 
 {% comment %}
-  VM-18 · Detalle de producto con precio de referencia (alternativa A).
+  VM-03 (JODS-97) · Detalle de producto con precio de referencia (alternativa A).
 
   Lo que esta pantalla NO hace, a propósito:
 
@@ -175,7 +175,15 @@
             asesor autorizado. No es una oferta en firme ni genera un pedido.
           </p>
 
-          {# ── Contacto comercial ── #}
+          {# ── Solicitar cotización personalizada (VM-04) y contacto comercial ── #}
+          {% if puede_solicitar_cotizacion %}
+            <p class="b2b-card__actions">
+              <a class="btn btn--primary"
+                 href="{% url 'mayoristas:solicitar_cotizacion' %}?variante={{ formulario.cleaned_data.variante.pk }}&cantidad={{ formulario.cleaned_data.cantidad }}">
+                Solicitar cotización personalizada
+              </a>
+            </p>
+          {% endif %}
           {% if contacto_url %}
             <a class="btn btn--primary b2b-contacto" href="{{ contacto_url }}"
                rel="noopener">

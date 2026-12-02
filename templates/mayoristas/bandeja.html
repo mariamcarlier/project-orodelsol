@@ -1,41 +1,26 @@
-{% extends "base.html" %}
+{% extends "admin_custom/base_dashboard.html" %}
 {% load static %}
 
 {% comment %}
   VM-02 · Bandeja de solicitudes de acceso mayorista (JODS-96).
 
-  Pantalla de trabajo, no de escaparate: quien entra aquí viene a decidir.
-  Por eso el orden es el de la cola (más antigua primero: la que lleva más
-  tiempo esperando) y no el del catálogo.
-
-  Jerarquía:
-    1. Cifras por estado (pestañas) — dan el tamaño de la cola de un vistazo.
-    2. Buscador — para localizar un NIT o una joyería concreta.
-    3. Tabla — la cola en sí.
-
-  Los filtros van por GET y en la propia URL: se pueden marcar, compartir y
-  recargar sin perder el contexto. Las acciones de decisión NO están aquí:
-  se hacen en la ficha, para que no se apruebe por error desde una tabla.
-
-  Estilos: dashboard.css y dashboard-enhancements.css, que ya usa el panel
-  del proyecto (.data-table, .dashboard-section). No se inventa una tabla
-  nueva.
+  Integrada en el panel administrativo propio (`base_dashboard.html`) para
+  conservar la misma barra lateral, migas de pan y sistema visual sin crear
+  un panel paralelo.
 {% endcomment %}
 
 {% block title %}Solicitudes de mayoristas | Joyas Oro del Sol{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=6">
-<link rel="stylesheet" href="{% static 'css/dashboard-enhancements.css' %}?v=6">
 <link rel="stylesheet" href="{% static 'css/mayoristas.css' %}?v=4">
 {% endblock %}
 
 {% block content %}
-<section class="b2b-bandeja" aria-labelledby="b2b-bandeja-title">
+<section class="dashboard-section b2b-bandeja" aria-labelledby="b2b-bandeja-title">
 
   <header class="b2b-bandeja__head">
     <div>
-      <span class="eyebrow">Ventas al por mayor</span>
+      <span class="eyebrow">Gestión mayorista</span>
       <h1 id="b2b-bandeja-title" class="heading">Solicitudes de <em>acceso</em></h1>
       <p class="body-text">
         Revisa la información de cada joyería o distribuidor antes de aprobar su
@@ -43,19 +28,6 @@
       </p>
     </div>
   </header>
-
-  {% include "mayoristas/_migas.html" %}
-
-  {% if messages %}
-    <div class="register-alerts" aria-live="polite">
-      {% for message in messages %}
-        <div class="register-alert register-alert--{{ message.tags }}" role="alert">
-          <span class="register-alert__icon" aria-hidden="true">{% if message.tags == 'success' %}✓{% else %}!{% endif %}</span>
-          <span>{{ message }}</span>
-        </div>
-      {% endfor %}
-    </div>
-  {% endif %}
 
   {# ── Cifras por estado: enlaces, no botones de envío ── #}
   <nav class="b2b-filtros" aria-label="Filtrar solicitudes por estado">

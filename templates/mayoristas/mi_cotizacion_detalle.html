@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Cotización #{{ cotizacion.pk }} | Oro del Sol{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/mayoristas.css' %}?v=4">
+{% endblock %}
+
+{% block content %}
+<section class="b2b-page" aria-labelledby="b2b-mi-cotizacion-title">
+
+  <div class="b2b-page__intro">
+    <span class="eyebrow">Solicitud de cotización mayorista</span>
+    <h1 id="b2b-mi-cotizacion-title" class="heading">Cotización #{{ cotizacion.pk }}</h1>
+    <p class="body-text">
+      Estado actual: <strong>{{ cotizacion.get_estado_display }}</strong>
+      · Enviada el {{ cotizacion.creado_en|date:"d/m/Y H:i" }}
+    </p>
+  </div>
+
+  {% include "mayoristas/_migas.html" %}
+
+  <p class="b2b-aviso b2b-aviso--referencia" role="note">
+    <strong>Precio de referencia — sujeto a cotización.</strong>
+    Todas las cifras de esta solicitud son orientativas, calculadas en el servidor
+    en el momento del envío y sujetas a confirmación comercial. No genera pedido ni
+    reserva de inventario.
+  </p>
+
+  {% if plazo %}
+    <div class="b2b-card" role="note">
+      <h2 class="b2b-card__title">Plazo orientativo de respuesta</h2>
+      <p class="b2b-card__text">
+        Ventana estimada: <strong>{{ plazo.desde|date:"d/m/Y" }} – {{ plazo.hasta|date:"d/m/Y" }}</strong>.
+        {{ plazo.aviso }}
+      </p>
+    </div>
+  {% endif %}
+
+  <div class="b2b-card">
+    <h2 class="b2b-card__title">Productos solicitados</h2>
+    <div class="dashboard-table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th scope="col">Producto / variante</th>
+            <th scope="col">Cantidad</th>
+            <th scope="col">Precio base ref.</th>
+            <th scope="col">Descuento ref.</th>
+            <th scope="col">Unitario ref.</th>
+            <th scope="col">Subtotal orientativo</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in cotizacion.items.all %}
+            <tr>
+              <td>
+                <strong>{{ item.variante.producto.nombre }}</strong>
+                {% if item.variante.talla %} · Talla {{ item.variante.talla }}{% endif %}
+                {% if item.variante.material %} · {{ item.variante.material }}{% endif %}
+                {% if item.variante.sku %} ({{ item.variante.sku }}){% endif %}
+              </td>
+              <td>{{ item.cantidad }} u.</td>
+              <td>COP ${{ item.precio_base_referencia|floatformat:0 }}</td>
+              <td>
+                {% if item.porcentaje_referencia is not None %}
+                  {{ item.porcentaje_referencia|floatformat:"-2" }} %
+                {% else %}
+                  Sin descuento definido
+                {% endif %}
+              </td>
+              <td>COP ${{ item.precio_unitario_referencia|floatformat:0 }}</td>
+              <td><strong>COP ${{ item.subtotal_referencia|floatformat:0 }}</strong></td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <p class="b2b-card__text">
+      <strong>Total orientativo estimado: COP ${{ cotizacion.total_orientativo|floatformat:0 }}</strong>
+      ({{ cotizacion.cantidad_total }} unidades).
+    </p>
+  </div>
+
+  {% if cotizacion.notas_cliente %}
+    <div class="b2b-card">
+      <h2 class="b2b-card__title">Tus comentarios</h2>
+      <p class="b2b-card__text">{{ cotizacion.notas_cliente|linebreaksbr }}</p>
+    </div>
+  {% endif %}
+
+  {% if cotizacion.respuesta_comercial %}
+    <div class="b2b-card">
+      <h2 class="b2b-card__title">Respuesta comercial</h2>
+      <p class="b2b-card__text">{{ cotizacion.respuesta_comercial|linebreaksbr }}</p>
+    </div>
+  {% endif %}
+
+  <p class="b2b-page__back">
+    <a href="{% url 'mayoristas:mis_cotizaciones' %}">← Volver a Mis Cotizaciones</a>
+  </p>
+
+</section>
+{% endblock %}

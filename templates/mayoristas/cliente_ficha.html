@@ -1,0 +1,386 @@
+{% extends "admin_custom/base_dashboard.html" %}
+{% load static %}
+
+{% block title %}{{ cliente.nombre_comercial }} · Cliente mayorista | Oro del Sol{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/mayoristas.css' %}?v=4">
+{% endblock %}
+
+{% block content %}
+<section class="dashboard-section b2b-page" aria-labelledby="b2b-cliente-title">
+
+  <header class="b2b-bandeja__head">
+    <div>
+      <span class="eyebrow">Ficha integral de cliente mayorista</span>
+      <h1 id="b2b-cliente-title" class="heading">{{ cliente.nombre_comercial }}</h1>
+      <p class="body-text">
+        NIT {{ cliente.nit }} · Estado comercial: <strong>{{ cliente.get_estado_comercial_display }}</strong>
+        {% if cliente.aprobado_en %}· Aprobado el {{ cliente.aprobado_en|date:"d/m/Y" }}{% endif %}
+      </p>
+    </div>
+  </header>
+
+  {# ── 1. Datos comerciales vigentes (ClienteMayorista) ── #}
+  <div class="b2b-card b2b-card--datos">
+    <h2 class="b2b-card__title">Datos comerciales vigentes</h2>
+    <dl class="b2b-datos">
+      <div class="b2b-datos__item">
+        <dt>Tipo de persona</dt>
+        <dd>{{ cliente.get_tipo_persona_display }}</dd>
+      </div>
+      <div class="b2b-datos__item">
+        <dt>NIT o cédula</dt>
+        <dd>{{ cliente.nit }}</dd>
+      </div>
+      <div class="b2b-datos__item">
+        <dt>Nombre comercial</dt>
+        <dd>{{ cliente.nombre_comercial }}</dd>
+      </div>
+      <div class="b2b-datos__item">
+        <dt>Representante legal</dt>
+        <dd>{{ cliente.representante_legal }}</dd>
+      </div>
+      <div class="b2b-datos__item">
+        <dt>Ciudad</dt>
+        <dd>{{ cliente.ciudad }}</dd>
+      </div>
+      <div class="b2b-datos__item">
+        <dt>Teléfono comercial</dt>
+        <dd>{{ cliente.telefono }}</dd>
+      </div>
+      <div class="b2b-datos__item">
+        <dt>Correo comercial</dt>
+        <dd>{{ cliente.correo }}</dd>
+      </div>
+      <div class="b2b-datos__item">
+        <dt>Estado comercial</dt>
+        <dd>{{ cliente.get_estado_comercial_display }}</dd>
+      </div>
+      {% if cliente.canal_venta %}
+        <div class="b2b-datos__item">
+          <dt>Dónde vende</dt>
+          <dd>{{ cliente.canal_venta }}</dd>
+        </div>
+      {% endif %}
+      {% if cliente.referido %}
+        <div class="b2b-datos__item">
+          <dt>Referido por</dt>
+          <dd>{{ cliente.referido }}</dd>
+        </div>
+      {% endif %}
+    </dl>
+
+    {% if puede_editar and form_cliente %}
+      <details class="dashboard-create" {% if abrir_edicion %}open{% endif %}>
+        <summary>Editar datos comerciales vigentes</summary>
+        <form method="post"
+              action="{% url 'mayoristas:cliente_actualizar' cliente.pk %}"
+              class="dashboard-form">
+          {% csrf_token %}
+          {% for field in form_cliente %}
+            <div class="dashboard-field">
+              <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+              {{ field }}
+              {% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}
+              {% for error in field.errors %}
+                <span class="dashboard-error">{{ error }}</span>
+              {% endfor %}
+            </div>
+          {% endfor %}
+          {% for error in form_cliente.non_field_errors %}
+            <span class="dashboard-error">{{ error }}</span>
+          {% endfor %}
+          <button type="submit" class="dashboard-button">Guardar cambios</button>
+        </form>
+      </details>
+    {% endif %}
+  </div>
+
+  {# ── 2. Cuenta de usuario y expediente de origen (solo lectura, sin duplicar) ── #}
+  <div class="b2b-card b2b-card--datos">
+    <h2 class="b2b-card__title">Cuenta y expediente de aprobación</h2>
+    <dl class="b2b-datos">
+      <div class="b2b-datos__item">
+        <dt>Usuario</dt>
+        <dd>{{ cliente.usuario.get_username }} · {{ cliente.usuario.email }}</dd>
+      </div>
+      <div class="b2b-datos__item">
+        <dt>Rol de cuenta</dt>
+        <dd>{{ cliente.usuario.tipo_cuenta }}</dd>
+      </div>
+      <div class="b2b-datos__item">
+        <dt>Cuenta activa</dt>
+        <dd>{% if cliente.usuario.is_active %}Sí{% else %}No{% endif %}</dd>
+      </div>
+      <div class="b2b-datos__item">
+        <dt>Aprobado por</dt>
+        <dd>{% if cliente.aprobado_por %}{{ cliente.aprobado_por.nombre_visible }}{% else %}—{% endif %}</dd>
+      </div>
+      <div class="b2b-datos__item">
+        <dt>Solicitud de origen</dt>
+        <dd>
+          {% if cliente.solicitud_origen %}
+            Solicitud #{{ cliente.solicitud_origen_id }} ({{ cliente.solicitud_origen.get_estado_display }})
+            {% if puede_ver_solicitud %}
+              · <a href="{% url 'mayoristas:revision' cliente.solicitud_origen_id %}">Ver expediente</a>
+            {% endif %}
+          {% else %}
+            Sin solicitud vinculada
+          {% endif %}
+        </dd>
+      </div>
+    </dl>
+  </div>
+
+  {# ── 3. Documentación asociada a la solicitud de origen (VM-19, sin duplicar) ── #}
+  {% if puede_ver_documentos %}
+    <div class="b2b-card">
+      <h2 class="b2b-card__title">Documentación del cliente</h2>
+      {% if cliente.solicitud_origen_id %}
+        {% if documentos %}
+          <div class="dashboard-table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th scope="col">Archivo</th>
+                  <th scope="col">Tipo</th>
+                  <th scope="col">Tamaño</th>
+                  <th scope="col">Subido</th>
+                  <th scope="col"><span class="sr-only">Descargar</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for documento in documentos %}
+                  <tr>
+                    <td>{{ documento.nombre_original|default:"documento" }}</td>
+                    <td>{{ documento.tipo.nombre|default:"Sin clasificar" }}</td>
+                    <td>{{ documento.tamano_legible }}</td>
+                    <td>{{ documento.subido_en|date:"d/m/Y" }}</td>
+                    <td>
+                      <a href="{% url 'mayoristas:descargar_documento' documento.pk %}">Descargar</a>
+                    </td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <p class="b2b-card__text">Esta solicitud aún no tiene documentos adjuntos.</p>
+        {% endif %}
+        <p class="b2b-card__actions">
+          <a class="dashboard-button dashboard-button--secondary"
+             href="{% url 'mayoristas:documentos' cliente.solicitud_origen_id %}">
+            {% if puede_subir_documentos %}Gestionar documentación{% else %}Ver documentación completa{% endif %}
+          </a>
+        </p>
+      {% else %}
+        <p class="b2b-card__text">Este cliente no tiene una solicitud de origen vinculada.</p>
+      {% endif %}
+    </div>
+  {% endif %}
+
+  {# ── 4. Condiciones comerciales individuales (VM-16 · JODS-110) ── #}
+  {% if puede_ver_condicion %}
+    <div class="b2b-card b2b-card--datos" id="condiciones-comerciales">
+      <h2 class="b2b-card__title">Condiciones comerciales individuales</h2>
+
+      {% if condicion_comercial %}
+        <dl class="b2b-datos">
+          <div class="b2b-datos__item">
+            <dt>Descuento de referencia</dt>
+            <dd>
+              {% if condicion_comercial.porcentaje_descuento is not None %}
+                {{ condicion_comercial.porcentaje_descuento|floatformat:"-2" }} %
+              {% else %}
+                Sin descuento definido
+              {% endif %}
+            </dd>
+          </div>
+          <div class="b2b-datos__item">
+            <dt>Cantidad mínima</dt>
+            <dd>
+              {% if condicion_comercial.cantidad_minima %}
+                Desde {{ condicion_comercial.cantidad_minima }} unidades
+              {% else %}
+                Sin mínimo particular (desde 1 unidad)
+              {% endif %}
+            </dd>
+          </div>
+          <div class="b2b-datos__item">
+            <dt>Estado</dt>
+            <dd>
+              {% if condicion_comercial.es_vigente %}
+                Activa y vigente
+              {% elif not condicion_comercial.activa %}
+                Inactiva
+              {% else %}
+                Fuera de vigencia
+              {% endif %}
+            </dd>
+          </div>
+          <div class="b2b-datos__item">
+            <dt>Vigencia</dt>
+            <dd>
+              {% if condicion_comercial.vigente_desde or condicion_comercial.vigente_hasta %}
+                {% if condicion_comercial.vigente_desde %}Desde {{ condicion_comercial.vigente_desde|date:"d/m/Y" }}{% endif %}
+                {% if condicion_comercial.vigente_desde and condicion_comercial.vigente_hasta %} · {% endif %}
+                {% if condicion_comercial.vigente_hasta %}Hasta {{ condicion_comercial.vigente_hasta|date:"d/m/Y" }}{% endif %}
+              {% else %}
+                Sin límite de fechas
+              {% endif %}
+            </dd>
+          </div>
+          {% if condicion_comercial.notas %}
+            <div class="b2b-datos__item">
+              <dt>Notas comerciales</dt>
+              <dd>{{ condicion_comercial.notas }}</dd>
+            </div>
+          {% endif %}
+          <div class="b2b-datos__item">
+            <dt>Última actualización</dt>
+            <dd>
+              {{ condicion_comercial.actualizado_en|date:"d/m/Y H:i" }}
+              {% if condicion_comercial.actualizado_por %}
+                · {{ condicion_comercial.actualizado_por.nombre_visible }}
+              {% endif %}
+            </dd>
+          </div>
+        </dl>
+      {% else %}
+        <p class="b2b-card__text">Sin condiciones comerciales individuales configuradas para este cliente.</p>
+      {% endif %}
+
+      {% if precedencia_pendiente_aprobacion %}
+        <p class="b2b-card__note" role="note">
+          Regla de precedencia frente a tramos globales pendiente de confirmación comercial:
+          esta condición se almacena con trazabilidad, pero el cálculo orientativo conserva el
+          comportamiento de tramos globales hasta definir la política oficial.
+        </p>
+      {% endif %}
+
+      {% if puede_gestionar_condicion and form_condicion %}
+        <details class="dashboard-create" {% if abrir_condicion %}open{% endif %}>
+          <summary>
+            {% if condicion_comercial %}Editar condición comercial individual{% else %}Configurar condición comercial individual{% endif %}
+          </summary>
+          <form method="post"
+                action="{% url 'mayoristas:cliente_condicion_guardar' cliente.pk %}"
+                class="dashboard-form">
+            {% csrf_token %}
+            {% for field in form_condicion %}
+              <div class="dashboard-field">
+                <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                {{ field }}
+                {% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}
+                {% for error in field.errors %}
+                  <span class="dashboard-error">{{ error }}</span>
+                {% endfor %}
+              </div>
+            {% endfor %}
+            {% for error in form_condicion.non_field_errors %}
+              <span class="dashboard-error">{{ error }}</span>
+            {% endfor %}
+            <button type="submit" class="dashboard-button">Guardar condición comercial</button>
+          </form>
+        </details>
+      {% endif %}
+    </div>
+  {% endif %}
+
+  {# ── 5. Observaciones comerciales internas (VM-18 · JODS-112) ── #}
+  {% if puede_ver_observaciones %}
+    <div class="b2b-card" id="observaciones-comerciales">
+      <h2 class="b2b-card__title">Observaciones comerciales internas</h2>
+      <p class="b2b-card__note" role="note">
+        Registro interno del equipo comercial. Nunca es visible para el cliente mayorista.
+      </p>
+
+      {% if observaciones %}
+        <ol class="b2b-observaciones">
+          {% for obs in observaciones %}
+            <li class="b2b-observaciones__item">
+              <p class="b2b-observaciones__meta">
+                <strong>{{ obs.creado_en|date:"d/m/Y H:i" }}</strong>
+                · {% if obs.autor %}{{ obs.autor.nombre_visible }}{% else %}Usuario no disponible{% endif %}
+              </p>
+              <p class="b2b-observaciones__texto">{{ obs.contenido|linebreaksbr }}</p>
+            </li>
+          {% endfor %}
+        </ol>
+      {% else %}
+        <p class="b2b-card__text">Aún no hay observaciones comerciales registradas para este cliente.</p>
+      {% endif %}
+
+      {% if puede_registrar_observacion and form_observacion %}
+        <details class="dashboard-create" {% if abrir_observacion %}open{% endif %}>
+          <summary>Registrar observación comercial</summary>
+          <form method="post"
+                action="{% url 'mayoristas:cliente_observacion_crear' cliente.pk %}"
+                class="dashboard-form">
+            {% csrf_token %}
+            {% for field in form_observacion %}
+              <div class="dashboard-field">
+                <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                {{ field }}
+                {% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}
+                {% for error in field.errors %}
+                  <span class="dashboard-error">{{ error }}</span>
+                {% endfor %}
+              </div>
+            {% endfor %}
+            {% for error in form_observacion.non_field_errors %}
+              <span class="dashboard-error">{{ error }}</span>
+            {% endfor %}
+            <button type="submit" class="dashboard-button">Registrar observación</button>
+          </form>
+        </details>
+      {% endif %}
+    </div>
+  {% endif %}
+
+  {# ── 6. Solicitudes de cotización del cliente (VM-04 · JODS-98) ── #}
+  {% if puede_ver_cotizaciones %}
+    <div class="b2b-card" id="cotizaciones-cliente">
+      <h2 class="b2b-card__title">Solicitudes de cotización</h2>
+      {% if cotizaciones %}
+        <div class="dashboard-table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th scope="col">#</th>
+                <th scope="col">Fecha</th>
+                <th scope="col">Estado</th>
+                <th scope="col">Unidades</th>
+                <th scope="col">Total orientativo</th>
+                <th scope="col"><span class="sr-only">Ver</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for cot in cotizaciones %}
+                <tr>
+                  <td>#{{ cot.pk }}</td>
+                  <td>{{ cot.creado_en|date:"d/m/Y H:i" }}</td>
+                  <td>{{ cot.get_estado_display }}</td>
+                  <td>{{ cot.cantidad_total }} u.</td>
+                  <td>COP ${{ cot.total_orientativo|floatformat:0 }}</td>
+                  <td>
+                    <a href="{% url 'mayoristas:cotizacion_detalle' cot.pk %}">Revisar</a>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p class="b2b-card__text">Este cliente aún no tiene solicitudes de cotización registradas.</p>
+      {% endif %}
+    </div>
+  {% endif %}
+
+  <p class="b2b-page__back">
+    <a href="{% url 'mayoristas:clientes_lista' %}">← Volver al directorio de clientes</a>
+  </p>
+
+</section>
+{% endblock %}

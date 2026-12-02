@@ -1,23 +1,9 @@
-{% extends "base.html" %}
+{% extends "admin_custom/base_dashboard.html" %}
 {% load static %}
 
 {% comment %}
   VM-02 · Ficha de revisión de una solicitud mayorista (JODS-96).
-
-  Esta es la pantalla donde se decide. Reglas de la interfaz:
-
-  - Si la solicitud ya está decidida, NO se muestran botones: el servicio
-    rechazaría la acción (DEC-08) y un botón que siempre falla es peor que no
-    tenerlo.
-  - «Aprobar» y «Rechazar» son POST con su propia ruta, nunca enlaces: un GET
-    no puede cambiar el estado (DEC-06).
-  - «Rechazar» abre el campo de motivo; el motivo es obligatorio y se ve tal
-    como lo va a leer el cliente, porque se le manda por correo.
-  - Quien solo tiene permiso de VER entra sin botones; el backend lo vuelve a
-    comprobar aunque alguien fabricase el formulario a mano.
-
-  Los datos se presentan con `.b2b-datos`, la misma rejilla que usa el cliente
-  en «Mi solicitud», para que las dos partes vean lo mismo.
+  Integrada en `admin_custom/base_dashboard.html`.
 {% endcomment %}
 
 {% block title %}Revisar solicitud | Joyas Oro del Sol{% endblock %}
@@ -28,7 +14,7 @@
 {% endblock %}
 
 {% block content %}
-<section class="b2b-page" aria-labelledby="b2b-revision-title">
+<section class="dashboard-section b2b-page" aria-labelledby="b2b-revision-title">
 
   <div class="b2b-page__intro">
     <span class="eyebrow">Verificación de acceso mayorista</span>
@@ -38,12 +24,6 @@
       Comprueba que los datos coinciden con el negocio antes de decidir.
     </p>
 
-    {% comment %}
-      VM-04 (RN-VM-06): quien revisa es quien tiene que cumplir el plazo, así
-      que lo ve en la misma cabecera en la que ve de cuándo es la solicitud.
-      Solo aparece mientras sigue pendiente: una vez decidida, el plazo ya no
-      existe.
-    {% endcomment %}
     {% if plazo %}
       <div class="b2b-plazo b2b-plazo--revision" role="note">
         <span class="b2b-plazo__label">Plazo de respuesta</span>
@@ -56,19 +36,6 @@
       </div>
     {% endif %}
   </div>
-
-  {% include "mayoristas/_migas.html" %}
-
-  {% if messages %}
-    <div class="register-alerts" aria-live="polite">
-      {% for message in messages %}
-        <div class="register-alert register-alert--{{ message.tags }}" role="alert">
-          <span class="register-alert__icon" aria-hidden="true">{% if message.tags == 'success' %}✓{% else %}!{% endif %}</span>
-          <span>{{ message }}</span>
-        </div>
-      {% endfor %}
-    </div>
-  {% endif %}
 
   {# ── Estado actual ── #}
   <div class="b2b-card">
@@ -177,6 +144,13 @@
       el correo de la cuenta. El «correo de contacto» de arriba se muestra solo como
       dato declarado: no está verificado y no se usa para notificar.
     </p>
+    {% if puede_ver_documentos %}
+      <p class="b2b-card__actions">
+        <a class="btn btn--outline-gold" href="{% url 'mayoristas:documentos' solicitud.pk %}">
+          Ver documentación ({{ documentos_count|default:0 }})
+        </a>
+      </p>
+    {% endif %}
   </div>
 
   {# ── Acciones ── #}

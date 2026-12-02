@@ -15,7 +15,14 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from . import selectors
-from .models import SolicitudMayorista
+from .models import (
+    ClienteMayorista,
+    CondicionComercialMayorista,
+    ItemSolicitudCotizacion,
+    ObservacionComercial,
+    SolicitudCotizacion,
+    SolicitudMayorista,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -105,19 +112,105 @@ def _exigir_pendiente(solicitud):
         )
 
 
+def asegurar_cliente_mayorista_desde_solicitud(solicitud, revisor=None):
+    """Crea o asegura el `ClienteMayorista` a partir de una solicitud aprobada.
+
+    Debe ejecutarse dentro de la transacción de `aprobar_solicitud()`: si falla
+    (por ejemplo por una colisión de NIT activo o datos inválidos), la
+    transacción completa se revierte y la solicitud queda en PENDIENTE.
+    """
+    existente = (
+        ClienteMayorista.objects.select_for_update()
+        .filter(usuario=solicitud.usuario)
+        .first()
+    )
+    if existente is not None:
+        if existente.solicitud_origen_id not in (None, solicitud.pk):
+            raise ValidationError(
+                "Esta cuenta ya tiene un cliente mayorista vinculado a otra solicitud."
+            )
+        if existente.solicitud_origen_id is None:
+            existente.solicitud_origen = solicitud
+            existente.aprobado_por = revisor or solicitud.revisado_por
+            existente.aprobado_en = solicitud.revisado_en or timezone.now()
+            existente.save(
+                update_fields=["solicitud_origen", "aprobado_por", "aprobado_en", "actualizado_en"]
+            )
+        return existente
+
+    cliente = ClienteMayorista(
+        usuario=solicitud.usuario,
+        solicitud_origen=solicitud,
+        tipo_persona=solicitud.tipo_persona,
+        nit=solicitud.nit,
+        nombre_comercial=solicitud.nombre_comercial,
+        representante_legal=solicitud.representante_legal,
+        ciudad=solicitud.ciudad,
+        telefono=solicitud.telefono,
+        correo=solicitud.correo,
+        canal_venta=solicitud.canal_venta,
+        referido=solicitud.referido,
+        estado_comercial=ClienteMayorista.EstadoComercial.ACTIVO,
+        aprobado_por=revisor or solicitud.revisado_por,
+        aprobado_en=solicitud.revisado_en or timezone.now(),
+    )
+    cliente.full_clean()
+    cliente.save()
+    return cliente
+
+
+CAMPOS_CLIENTE_EDITABLES = (
+    "tipo_persona",
+    "nit",
+    "nombre_comercial",
+    "representante_legal",
+    "ciudad",
+    "telefono",
+    "correo",
+    "canal_venta",
+    "referido",
+    "estado_comercial",
+)
+
+
+@transaction.atomic
+def actualizar_cliente_mayorista(cliente, datos):
+    """Actualiza los datos comerciales vigentes de un `ClienteMayorista`.
+
+    Lista blanca explícita: nunca modifica `usuario`, `solicitud_origen`,
+    `aprobado_por`, `aprobado_en` ni el expediente histórico en
+    `SolicitudMayorista`.
+    """
+    bloqueado = ClienteMayorista.objects.select_for_update().get(pk=cliente.pk)
+    for campo in CAMPOS_CLIENTE_EDITABLES:
+        if campo in datos:
+            setattr(bloqueado, campo, datos[campo])
+
+    bloqueado.full_clean()
+    try:
+        bloqueado.save()
+    except IntegrityError as exc:
+        raise ValidationError(
+            "Ya existe otro cliente mayorista activo con este NIT o cédula."
+        ) from exc
+    return bloqueado
+
+
 @transaction.atomic
 def aprobar_solicitud(solicitud, revisor):
-    """Aprueba la solicitud y otorga el rol MAYORISTA a su autor.
+    """Aprueba la solicitud, otorga el rol MAYORISTA y crea el `ClienteMayorista`.
 
-    Reglas que aplica:
+    Reglas que aplica (en una única transacción atómica):
 
     - Solo se aprueba lo que está PENDIENTE (DEC-08).
     - El rol solo sube de CLIENTE a MAYORISTA. Si la cuenta es de
       administración, no se le cambia el rol: un administrador no necesita
       acceso mayorista y no se le debe alterar la cuenta. Tampoco se tocan
       `is_staff` ni `is_superuser` (DEC-07).
-    - El correo sale al terminar la transacción, no antes: si el guardado
-      falla, no se manda un aviso de una aprobación que no existió.
+    - Crea o asegura la entidad `ClienteMayorista` con trazabilidad a la
+      solicitud aprobada. Si falla, se revierte toda la aprobación.
+    - El correo sale al terminar la transacción (`on_commit`), no antes: si el
+      guardado falla, no se manda ningún aviso.
 
     Args:
         solicitud: la `SolicitudMayorista` a aprobar.
@@ -127,7 +220,8 @@ def aprobar_solicitud(solicitud, revisor):
         La solicitud recargada y ya aprobada.
 
     Raises:
-        ValidationError: si la solicitud no está pendiente.
+        ValidationError: si la solicitud no está pendiente o falla la creación
+            del anclaje comercial.
     """
     bloqueada = _solicitud_bloqueada(solicitud)
     _exigir_pendiente(bloqueada)
@@ -144,6 +238,8 @@ def aprobar_solicitud(solicitud, revisor):
     if usuario.rol == "CLIENTE" and not usuario.es_administrador:
         usuario.rol = "MAYORISTA"
         usuario.save(update_fields=["rol"])
+
+    asegurar_cliente_mayorista_desde_solicitud(bloqueada, revisor=revisor)
 
     transaction.on_commit(lambda: notificar_decision(bloqueada))
     return bloqueada
@@ -204,8 +300,8 @@ def notificar_decision(solicitud):
             f"Hola, {solicitud.usuario.nombre_visible}:\n\n"
             f"Revisamos la solicitud de {solicitud.nombre_comercial} y fue aprobada.\n"
             "Tu cuenta ya tiene el rol de mayorista.\n\n"
-            "El catálogo mayorista con precios de referencia se habilita en la "
-            "siguiente entrega; te avisaremos en cuanto esté disponible.\n\n"
+            "Ya puedes ingresar al catálogo mayorista para consultar las piezas "
+            "disponibles y sus precios de referencia (sujetos a cotización).\n\n"
             "Joyería Oro del Sol"
         )
     else:
@@ -299,6 +395,177 @@ def precio_con_tramo(precio_base, cantidad):
         ),
         "calculado": True,
         "existe_tramo": True,
+    }
+
+
+# ═══════════════════════════════════════════════════════════════════════
+# VM-16 (JODS-110) · Condiciones comerciales individuales y resolución
+# ═══════════════════════════════════════════════════════════════════════
+#
+# `precio_con_tramo()` conserva su firma y retornos intactos.
+# `resolver_precio_referencia()` es la capa superior que evalúa tramo global
+# + condición individual del `ClienteMayorista`, sin acumular porcentajes jamás.
+#
+# DECISIÓN COMERCIAL PENDIENTE: mientras el negocio no apruebe formalmente la
+# política de precedencia entre condición individual y tramo global, el valor
+# por defecto es `POLITICA_PRECEDENCIA_PENDIENTE`, que conserva el cálculo
+# anterior por tramos globales sin activar una precedencia no aprobada.
+
+POLITICA_PRECEDENCIA_PENDIENTE = "PENDIENTE_APROBACION"
+POLITICA_MEJOR_BENEFICIO = "MEJOR_BENEFICIO"
+POLITICA_INDIVIDUAL_PREVALECE = "INDIVIDUAL_PREVALECE"
+POLITICAS_PRECEDENCIA_VALIDAS = (
+    POLITICA_PRECEDENCIA_PENDIENTE,
+    POLITICA_MEJOR_BENEFICIO,
+    POLITICA_INDIVIDUAL_PREVALECE,
+)
+
+ORIGEN_SIN_DESCUENTO = "NINGUNO"
+ORIGEN_TRAMO_GLOBAL = "TRAMO_GLOBAL"
+ORIGEN_INDIVIDUAL = "INDIVIDUAL"
+
+CAMPOS_CONDICION_COMERCIAL = (
+    "porcentaje_descuento",
+    "cantidad_minima",
+    "vigente_desde",
+    "vigente_hasta",
+    "notas",
+    "activa",
+)
+
+
+def obtener_politica_precedencia(politica=None):
+    """Resuelve la política de precedencia vigente (por defecto PENDIENTE_APROBACION)."""
+    from django.conf import settings
+
+    valor = politica or getattr(
+        settings,
+        "MAYORISTAS_POLITICA_PRECEDENCIA",
+        POLITICA_PRECEDENCIA_PENDIENTE,
+    )
+    if valor not in POLITICAS_PRECEDENCIA_VALIDAS:
+        raise ValueError(f"Política de precedencia no admitida: {valor!r}.")
+    return valor
+
+
+@transaction.atomic
+def guardar_condicion_comercial(cliente, datos, responsable=None):
+    """Crea o actualiza la condición comercial particular de un `ClienteMayorista`.
+
+    No modifica inventario, `SolicitudMayorista` ni `TramoPrecioReferencia`.
+    """
+    if cliente is None or not getattr(cliente, "pk", None):
+        raise ValidationError("Se requiere un cliente mayorista válido.")
+
+    condicion = (
+        CondicionComercialMayorista.objects.select_for_update()
+        .filter(cliente=cliente)
+        .first()
+    )
+    if condicion is None:
+        condicion = CondicionComercialMayorista(cliente=cliente)
+
+    for campo in CAMPOS_CONDICION_COMERCIAL:
+        if campo in datos:
+            setattr(condicion, campo, datos[campo])
+
+    condicion.actualizado_por = responsable
+    condicion.full_clean()
+    condicion.save()
+    return condicion
+
+
+def resolver_precio_referencia(
+    precio_base, cantidad, *, cliente=None, fecha=None, politica=None
+):
+    """Capa superior de resolución de precio orientativo (tramo global + individual).
+
+    Reglas:
+      - Invoca siempre a `precio_con_tramo(precio_base, cantidad)` sin alterar
+        su contrato ni duplicar la consulta de tramos globales.
+      - Nunca acumula (suma) porcentajes globales e individuales.
+      - Respeta DEC-18: un porcentaje NULL nunca se trata como 0 %.
+      - Respeta vigencia, estado `activa` y `cantidad_minima` opcional.
+      - Mientras `politica` sea `PENDIENTE_APROBACION` (valor por defecto hasta
+        confirmación comercial), mantiene el resultado del tramo global para no
+        activar una precedencia no aprobada, exponiendo la condición individual
+        evaluada en el diccionario de respuesta.
+    """
+    from decimal import Decimal, ROUND_HALF_UP
+
+    precio_base = Decimal(precio_base or 0)
+    cantidad = int(cantidad or 0)
+    politica_activa = obtener_politica_precedencia(politica)
+
+    resultado_global = precio_con_tramo(precio_base, cantidad)
+
+    condicion = selectors.condicion_comercial_vigente_de(cliente, fecha=fecha)
+    condicion_cumple_cantidad = bool(
+        condicion is not None and condicion.aplica_a_cantidad(cantidad)
+    )
+    condicion_elegible = bool(
+        condicion_cumple_cantidad and condicion.configurada
+    )
+
+    porcentaje_elegido = None
+    origen = ORIGEN_SIN_DESCUENTO
+    precedencia_pendiente = False
+
+    if politica_activa == POLITICA_PRECEDENCIA_PENDIENTE:
+        if resultado_global["calculado"]:
+            porcentaje_elegido = resultado_global["porcentaje"]
+            origen = ORIGEN_TRAMO_GLOBAL
+        if condicion_elegible:
+            precedencia_pendiente = True
+    elif politica_activa == POLITICA_MEJOR_BENEFICIO:
+        candidatos = []
+        if resultado_global["calculado"]:
+            candidatos.append((resultado_global["porcentaje"], ORIGEN_TRAMO_GLOBAL))
+        if condicion_elegible:
+            candidatos.append((condicion.porcentaje_descuento, ORIGEN_INDIVIDUAL))
+        if candidatos:
+            # Mejor beneficio para el mayorista sin acumular porcentajes.
+            porcentaje_elegido, origen = max(
+                candidatos,
+                key=lambda par: (par[0], par[1] == ORIGEN_INDIVIDUAL),
+            )
+    elif politica_activa == POLITICA_INDIVIDUAL_PREVALECE:
+        if condicion_elegible:
+            porcentaje_elegido = condicion.porcentaje_descuento
+            origen = ORIGEN_INDIVIDUAL
+        elif resultado_global["calculado"]:
+            porcentaje_elegido = resultado_global["porcentaje"]
+            origen = ORIGEN_TRAMO_GLOBAL
+
+    if porcentaje_elegido is None:
+        unitario = precio_base
+        total = (precio_base * cantidad).quantize(
+            Decimal("0.01"), rounding=ROUND_HALF_UP
+        )
+        calculado = False
+    else:
+        factor = (Decimal("100") - porcentaje_elegido) / Decimal("100")
+        unitario = (precio_base * factor).quantize(
+            Decimal("0.01"), rounding=ROUND_HALF_UP
+        )
+        total = (unitario * cantidad).quantize(
+            Decimal("0.01"), rounding=ROUND_HALF_UP
+        )
+        calculado = True
+
+    return {
+        "tramo": resultado_global["tramo"],
+        "porcentaje": porcentaje_elegido,
+        "precio_unitario": unitario,
+        "total": total,
+        "calculado": calculado,
+        "existe_tramo": resultado_global["existe_tramo"],
+        "origen_descuento": origen,
+        "condicion_individual": condicion,
+        "condicion_cumple_cantidad": condicion_cumple_cantidad,
+        "condicion_elegible": condicion_elegible,
+        "politica_precedencia": politica_activa,
+        "precedencia_pendiente": precedencia_pendiente,
     }
 
 
@@ -484,42 +751,56 @@ def dias_restantes(plazo):
     return suma
 
 # ═══════════════════════════════════════════════════════════════════════
-# VM-18 (alternativa A) · Cálculo de precio de referencia en pantalla
-# ═══════════════════════════════════════════════════════════════════════ 
-# Esta función NO es una segunda fórmula de precios: llama a `precio_con_tramo`, que es la única que existe. Lo que añade es la INTERPRETACIÓN del resultado para una pantalla, que es justo lo que la plantilla no debe hacer (una plantilla con condicionales comerciales es una regla de negocio escondida en HTML).
+# VM-03 (JODS-97) · Cálculo de precio de referencia en pantalla
+# ═══════════════════════════════════════════════════════════════════════
+# Esta función NO es una segunda fórmula de precios: delega en
+# `resolver_precio_referencia()` (que a su vez llama a `precio_con_tramo`).
+# Lo que añade es la INTERPRETACIÓN del resultado para una pantalla, que es
+# justo lo que la plantilla no debe hacer.
 #
 # DEC-03: todo lo que devuelve está pensado para mostrarse como referencia.
 # DEC-18: sin porcentaje no se calcula nada y se dice explícitamente.
 
 # Situaciones que la pantalla debe distinguir. Son tres, no dos:
-#   APLICADO   → hay tramo y hay cifra.
-#   SIN_CIFRA  → hay tramo definido pero nadie le puso porcentaje (DEC-18).
-#   SIN_TRAMO  → la cantidad no llega al primer tramo (o no hay tramos).
+#   APLICADO   → hay tramo o condición individual aplicable con cifra.
+#   SIN_CIFRA  → hay tramo o condición aplicable pero sin porcentaje (DEC-18).
+#   SIN_TRAMO  → la cantidad no llega al mínimo aplicable (o no hay reglas).
 SITUACION_APLICADO = "APLICADO"
 SITUACION_SIN_CIFRA = "SIN_CIFRA"
 SITUACION_SIN_TRAMO = "SIN_TRAMO"
 
 
-def desglose_precio_referencia(variante, cantidad):
+def desglose_precio_referencia(
+    variante, cantidad, *, cliente=None, fecha=None, politica=None
+):
     """Traduce el cálculo de precios a algo que una plantilla pueda pintar.
 
     Args:
         variante: `core.VarianteProducto` ya disponible.
         cantidad: unidades (entero ≥ 1, ya validado por el formulario).
+        cliente: `ClienteMayorista` opcional para evaluar condición individual.
+        fecha: fecha opcional para evaluación de vigencia.
+        politica: política de precedencia opcional (por defecto la configurada).
 
     Returns:
         dict con:
           - ``precio_base``: precio unitario sin descuento. Sale SIEMPRE de
             `variante.precio_final`, nunca de la petición.
-          - ``precio_unitario``, ``total``, ``porcentaje``, ``tramo``: del
-            servicio de precios, sin recalcular.
+          - ``precio_unitario``, ``total``, ``porcentaje``, ``tramo`` y
+            metadatos de resolución, sin recalcular.
           - ``situacion``: una de las tres constantes.
           - ``mensaje``: frase para la pantalla.
           - ``primer_tramo``: el tramo de menor mínima, para poder decir
             «desde X unidades» leyéndolo de la configuración.
     """
     precio_base = variante.precio_final
-    resultado = precio_con_tramo(precio_base, cantidad)
+    resultado = resolver_precio_referencia(
+        precio_base,
+        cantidad,
+        cliente=cliente,
+        fecha=fecha,
+        politica=politica,
+    )
 
     datos = dict(resultado)
     datos["precio_base"] = precio_base
@@ -527,12 +808,18 @@ def desglose_precio_referencia(variante, cantidad):
 
     if resultado["calculado"]:
         datos["situacion"] = SITUACION_APLICADO
-        datos["mensaje"] = (
-            f"Se aplica el tramo «{resultado['tramo'].nombre}» "
-            f"({resultado['tramo'].rango_display} unidades) con un "
-            f"{resultado['porcentaje']:.2f} % de descuento de referencia."
-        )
-    elif resultado["existe_tramo"]:
+        if resultado["origen_descuento"] == ORIGEN_INDIVIDUAL:
+            datos["mensaje"] = (
+                f"Se aplica tu condición comercial individual con un "
+                f"{resultado['porcentaje']:.2f} % de descuento de referencia."
+            )
+        else:
+            datos["mensaje"] = (
+                f"Se aplica el tramo «{resultado['tramo'].nombre}» "
+                f"({resultado['tramo'].rango_display} unidades) con un "
+                f"{resultado['porcentaje']:.2f} % de descuento de referencia."
+            )
+    elif resultado["existe_tramo"] or resultado["condicion_cumple_cantidad"]:
         datos["situacion"] = SITUACION_SIN_CIFRA
         datos["mensaje"] = "Sin descuento definido."
     else:
@@ -549,3 +836,234 @@ def desglose_precio_referencia(variante, cantidad):
                 f"descuento de referencia."
             )
     return datos
+
+
+# ═══════════════════════════════════════════════════════════════════════
+# VM-18 (JODS-112) · Observaciones comerciales internas
+# ═══════════════════════════════════════════════════════════════════════
+
+
+@transaction.atomic
+def registrar_observacion(cliente, contenido, autor, *, cotizacion=None):
+    """Registra una observación comercial interna asociada a un `ClienteMayorista`.
+
+    El autor siempre lo aporta el backend a partir del usuario autenticado.
+    Valida que el contenido no esté vacío ni supere el límite permitido y, si
+    se vincula a una cotización, que pertenezca al mismo cliente.
+    """
+    if cliente is None or not getattr(cliente, "pk", None):
+        raise ValidationError("Se requiere un cliente mayorista válido.")
+    if autor is None or not getattr(autor, "is_authenticated", False) or not autor.pk:
+        raise ValidationError("Se requiere un autor autenticado válido.")
+
+    observacion = ObservacionComercial(
+        cliente=cliente,
+        cotizacion=cotizacion,
+        autor=autor,
+        contenido=(contenido or "").strip(),
+    )
+    observacion.full_clean()
+    observacion.save()
+    return observacion
+
+
+# ═══════════════════════════════════════════════════════════════════════
+# VM-04 (JODS-98) · Solicitudes de cotización personalizada
+# ═══════════════════════════════════════════════════════════════════════
+
+MAX_CANTIDAD_ITEM_COTIZACION = 10000
+MAX_LONGITUD_NOTAS_COTIZACION = 2000
+
+ESTADOS_COTIZACION_ABIERTOS = (
+    SolicitudCotizacion.Estado.PENDIENTE,
+    SolicitudCotizacion.Estado.EN_REVISION,
+)
+
+TRANSICIONES_COTIZACION = {
+    SolicitudCotizacion.Estado.PENDIENTE: (
+        SolicitudCotizacion.Estado.PENDIENTE,
+        SolicitudCotizacion.Estado.EN_REVISION,
+        SolicitudCotizacion.Estado.ATENDIDA,
+        SolicitudCotizacion.Estado.CERRADA,
+    ),
+    SolicitudCotizacion.Estado.EN_REVISION: (
+        SolicitudCotizacion.Estado.EN_REVISION,
+        SolicitudCotizacion.Estado.ATENDIDA,
+        SolicitudCotizacion.Estado.CERRADA,
+    ),
+    SolicitudCotizacion.Estado.ATENDIDA: (
+        SolicitudCotizacion.Estado.ATENDIDA,
+        SolicitudCotizacion.Estado.CERRADA,
+    ),
+    SolicitudCotizacion.Estado.CERRADA: (),
+}
+
+
+def plazo_cotizacion_de(cotizacion):
+    """Reutiliza `festivos.plazo_de_respuesta` (RN-VM-06) para cotizaciones abiertas."""
+    from . import festivos
+
+    if cotizacion is None or cotizacion.estado not in ESTADOS_COTIZACION_ABIERTOS:
+        return None
+
+    datos = festivos.plazo_de_respuesta(cotizacion.creado_en.date())
+    datos["aplicable"] = True
+    if datos["calendario_cargado"]:
+        datos["aviso"] = (
+            "Plazo orientativo de respuesta (24–48 horas hábiles), descontando "
+            "el calendario de festivos."
+        )
+    else:
+        datos["aviso"] = (
+            "Plazo orientativo de respuesta (24–48 horas hábiles). El calendario "
+            "de festivos aún no está cargado, por lo que solo se descuentan "
+            "sábados y domingos."
+        )
+    return datos
+
+
+@transaction.atomic
+def crear_solicitud_cotizacion(usuario, items_datos, notas_cliente=""):
+    """Crea una `SolicitudCotizacion` con precios orientativos recalculados en servidor.
+
+    Reglas críticas:
+      - Requiere un `ClienteMayorista` en estado `ACTIVO` (bloquea Caso B y suspendidos).
+      - Valida cada variante directamente en base de datos (`activa`, `stock > 0`,
+        `producto.activo`).
+      - Recalcula SIEMPRE los precios en servidor mediante
+        `desglose_precio_referencia(variante, cantidad, cliente=cliente)` e
+        ignora cualquier importe que pudiera llegar en la petición.
+      - No modifica inventario ni crea pedidos o ventas.
+    """
+    cliente = selectors.cliente_mayorista_activo_de(usuario)
+    if cliente is None:
+        raise ValidationError(
+            selectors.MENSAJE_REGULARIZACION_MAYORISTA,
+            code="sin_cliente_activo",
+        )
+
+    if not items_datos:
+        raise ValidationError(
+            "Debes incluir al menos un producto válido en la solicitud de cotización."
+        )
+
+    # Agrupa cantidades si la misma variante viene repetida en el formulario.
+    cantidades_por_variante = {}
+    orden_variantes = []
+    for entrada in items_datos:
+        variante_raw = entrada.get("variante")
+        cantidad_raw = entrada.get("cantidad")
+        variante_id = getattr(variante_raw, "pk", variante_raw)
+        try:
+            variante_id = int(variante_id)
+            cantidad = int(cantidad_raw)
+        except (TypeError, ValueError) as exc:
+            raise ValidationError(
+                "Indica una variante y una cantidad válidas para cada ítem."
+            ) from exc
+
+        if cantidad < 1 or cantidad > MAX_CANTIDAD_ITEM_COTIZACION:
+            raise ValidationError(
+                f"La cantidad por variante debe estar entre 1 y "
+                f"{MAX_CANTIDAD_ITEM_COTIZACION} unidades."
+            )
+
+        if variante_id not in cantidades_por_variante:
+            orden_variantes.append(variante_id)
+            cantidades_por_variante[variante_id] = 0
+        cantidades_por_variante[variante_id] += cantidad
+
+    variantes_bd = {
+        v.pk: v
+        for v in selectors.variantes_mayoristas_disponibles().filter(
+            pk__in=orden_variantes
+        )
+    }
+    if len(variantes_bd) != len(orden_variantes):
+        raise ValidationError(
+            "Una o más variantes seleccionadas no están disponibles en el catálogo mayorista."
+        )
+
+    notas_limpias = (notas_cliente or "").strip()
+    if len(notas_limpias) > MAX_LONGITUD_NOTAS_COTIZACION:
+        raise ValidationError(
+            f"Los comentarios no pueden superar {MAX_LONGITUD_NOTAS_COTIZACION} caracteres."
+        )
+
+    solicitud = SolicitudCotizacion.objects.create(
+        cliente=cliente,
+        estado=SolicitudCotizacion.Estado.PENDIENTE,
+        notas_cliente=notas_limpias,
+    )
+
+    items_a_crear = []
+    for variante_id in orden_variantes:
+        variante = variantes_bd[variante_id]
+        cantidad = cantidades_por_variante[variante_id]
+        desglose = desglose_precio_referencia(variante, cantidad, cliente=cliente)
+        items_a_crear.append(
+            ItemSolicitudCotizacion(
+                solicitud=solicitud,
+                variante=variante,
+                cantidad=cantidad,
+                precio_base_referencia=desglose["precio_base"],
+                porcentaje_referencia=desglose["porcentaje"],
+                precio_unitario_referencia=desglose["precio_unitario"],
+                subtotal_referencia=desglose["total"],
+                origen_descuento=desglose["origen_descuento"],
+            )
+        )
+    ItemSolicitudCotizacion.objects.bulk_create(items_a_crear)
+    return solicitud
+
+
+@transaction.atomic
+def gestionar_solicitud_cotizacion(
+    cotizacion, nuevo_estado, respuesta_comercial="", responsable=None
+):
+    """Actualiza el estado y seguimiento comercial de una `SolicitudCotizacion`.
+
+    No modifica los ítems ni el inventario; registra el `responsable` desde backend.
+    """
+    if responsable is None or not getattr(responsable, "is_authenticated", False):
+        raise ValidationError("Se requiere un usuario comercial autenticado.")
+
+    bloqueada = (
+        SolicitudCotizacion.objects.select_for_update()
+        .filter(pk=cotizacion.pk)
+        .first()
+    )
+    if bloqueada is None:
+        raise ValidationError("La solicitud de cotización no existe.")
+
+    if bloqueada.estado == SolicitudCotizacion.Estado.CERRADA:
+        raise ValidationError(
+            "Una solicitud de cotización cerrada no puede modificarse."
+        )
+
+    permitidos = TRANSICIONES_COTIZACION.get(bloqueada.estado, ())
+    if nuevo_estado not in permitidos:
+        raise ValidationError(
+            f"No se permite cambiar del estado «{bloqueada.get_estado_display()}» "
+            f"al estado solicitado."
+        )
+
+    respuesta_limpia = (respuesta_comercial or "").strip()
+    if len(respuesta_limpia) > MAX_LONGITUD_NOTAS_COTIZACION:
+        raise ValidationError(
+            f"La respuesta comercial no puede superar "
+            f"{MAX_LONGITUD_NOTAS_COTIZACION} caracteres."
+        )
+
+    bloqueada.estado = nuevo_estado
+    bloqueada.respuesta_comercial = respuesta_limpia
+    bloqueada.atendido_por = responsable
+    bloqueada.save(
+        update_fields=[
+            "estado",
+            "respuesta_comercial",
+            "atendido_por",
+            "actualizado_en",
+        ]
+    )
+    return bloqueada

@@ -5,9 +5,22 @@ ya preparados para una vista. Así las consultas quedan en un único sitio y la
 vista no arma querysets a mano.
 """
 
+from django.contrib.auth import get_user_model
 from django.db.models import Count, Q
 
-from .models import SolicitudMayorista
+from .models import (
+    ClienteMayorista,
+    CondicionComercialMayorista,
+    ObservacionComercial,
+    SolicitudCotizacion,
+    SolicitudMayorista,
+    normalizar_nit,
+)
+
+MENSAJE_REGULARIZACION_MAYORISTA = (
+    "Tu cuenta mayorista requiere regularización comercial antes de utilizar "
+    "esta funcionalidad. Contacta con administración."
+)
 
 
 def solicitud_activa_de(usuario):
@@ -199,7 +212,7 @@ def tramo_para_cantidad(cantidad):
 def tramo_definido_para_cantidad(cantidad, *, solo_configurados=False):
     """Tramo cuyo RANGO contiene la cantidad, tenga porcentaje o no.
 
-    Existe por una diferencia que la pantalla de VM-18 necesita distinguir y
+    Existe por una diferencia que la pantalla de VM-03 (JODS-97) necesita distinguir y
     que `tramo_para_cantidad` no puede expresar:    
 
     - «no hay ningún tramo definido para 5 unidades» → el mínimo del primer tramo se lee de la configuración y se avisa de que no se alcanza.
@@ -230,6 +243,27 @@ def primer_tramo_definido():
     De aquí sale el «mínimo del primer tramo» que la pantalla muestra cuando la cantidad pedida no alcanza ninguno. Se lee de la configuración a propósito: escribir «10» en una plantilla sería una segunda fuente de verdad que se desincroniza en cuanto se cambie el tramo.
     """
     return tramos_de_referencia().first()
+
+
+def condicion_comercial_de(cliente):
+    """Condición comercial particular del `ClienteMayorista`, o None."""
+    if cliente is None or not getattr(cliente, "pk", None):
+        return None
+    return (
+        CondicionComercialMayorista.objects.select_related("cliente", "actualizado_por")
+        .filter(cliente=cliente)
+        .first()
+    )
+
+
+def condicion_comercial_vigente_de(cliente, fecha=None):
+    """Devuelve la condición individual solo si el cliente y la condición están vigentes."""
+    if cliente is None or not getattr(cliente, "esta_activo", False):
+        return None
+    condicion = condicion_comercial_de(cliente)
+    if condicion is None or not condicion.es_vigente(fecha=fecha):
+        return None
+    return condicion
 
 # ═══════════════════════════════════════════════════════════════════════
 # VM-03 (JODS-97) · Catálogo mayorista
@@ -342,3 +376,388 @@ def tiene_acceso_b2b(usuario):
     if not getattr(usuario, "is_authenticated", False):
         return False
     return usuario.rol_efectivo in ("MAYORISTA", "ADMIN")
+
+
+# ═══════════════════════════════════════════════════════════════════════
+# ClienteMayorista · Anclaje comercial e informe de inconsistencias
+# ═══════════════════════════════════════════════════════════════════════
+
+
+def cliente_mayorista_de(usuario):
+    """Devuelve el `ClienteMayorista` asociado al usuario, o None si no existe."""
+    if not getattr(usuario, "is_authenticated", False):
+        return None
+    return (
+        ClienteMayorista.objects.select_related(
+            "usuario", "solicitud_origen", "aprobado_por"
+        )
+        .filter(usuario=usuario)
+        .first()
+    )
+
+
+def cliente_mayorista_activo_de(usuario):
+    """Devuelve el `ClienteMayorista` en estado ACTIVO del usuario, o None.
+
+    Guarda para las nuevas operaciones comerciales que exigen anclaje vigente
+    (Casos B sin anclaje conservan VM-03 pero quedan protegidos aquí).
+    """
+    cliente = cliente_mayorista_de(usuario)
+    if cliente is None or not cliente.esta_activo:
+        return None
+    return cliente
+
+
+ESTADOS_CLIENTE_FILTRO = (
+    ClienteMayorista.EstadoComercial.ACTIVO,
+    ClienteMayorista.EstadoComercial.SUSPENDIDO,
+)
+
+
+def listar_clientes_mayoristas(estado="", busqueda=""):
+    """Directorio de clientes mayoristas con filtro por estado y búsqueda."""
+    consulta = ClienteMayorista.objects.select_related(
+        "usuario", "solicitud_origen", "aprobado_por"
+    )
+    estado_norm = (estado or "").upper()
+    if estado_norm in ESTADOS_CLIENTE_FILTRO:
+        consulta = consulta.filter(estado_comercial=estado_norm)
+
+    texto = (busqueda or "").strip()
+    if texto:
+        consulta = consulta.filter(
+            Q(nombre_comercial__icontains=texto)
+            | Q(nit__icontains=texto)
+            | Q(representante_legal__icontains=texto)
+            | Q(ciudad__icontains=texto)
+            | Q(correo__icontains=texto)
+            | Q(usuario__email__icontains=texto)
+        )
+    return consulta.order_by("nombre_comercial", "pk")
+
+
+def resumen_clientes_mayoristas():
+    """Conteo agregado de clientes mayoristas por estado comercial."""
+    conteo = dict(
+        ClienteMayorista.objects.values_list("estado_comercial")
+        .annotate(total=Count("pk"))
+        .values_list("estado_comercial", "total")
+    )
+    resumen = {clave: conteo.get(clave, 0) for clave in ESTADOS_CLIENTE_FILTRO}
+    resumen["TODOS"] = sum(resumen.values())
+    return resumen
+
+
+def cliente_para_ficha(pk):
+    """Un `ClienteMayorista` con sus relaciones precargadas para la ficha 360°, o None."""
+    return (
+        ClienteMayorista.objects.select_related(
+            "usuario", "solicitud_origen", "aprobado_por"
+        )
+        .filter(pk=pk)
+        .first()
+    )
+
+
+def informe_inconsistencias_mayoristas():
+    """Genera un informe de solo lectura sobre Casos A, B y C sin exponer PII.
+
+    Solo devuelve cantidades e identificadores técnicos (`usuario_id`,
+    `solicitud_id`, `cliente_id`, estados/tipos) necesarios para auditoría y
+    resolución administrativa manual.
+    """
+    Usuario = get_user_model()
+    informe = {
+        "caso_a_pendientes_anclaje": [],
+        "caso_a_con_anclaje": [],
+        "caso_b_mayoristas_sin_solicitud": [],
+        "caso_c_contradictorios": [],
+    }
+
+    clientes_por_usuario = {
+        c.usuario_id: c for c in ClienteMayorista.objects.all().order_by("pk")
+    }
+    nits_activos = {
+        normalizar_nit(c.nit): c.usuario_id
+        for c in clientes_por_usuario.values()
+        if c.estado_comercial == ClienteMayorista.EstadoComercial.ACTIVO
+    }
+
+    aprobadas_por_usuario = {}
+    for solicitud in SolicitudMayorista.objects.filter(
+        estado=SolicitudMayorista.Estado.APROBADA
+    ).order_by("pk"):
+        aprobadas_por_usuario.setdefault(solicitud.usuario_id, []).append(solicitud)
+
+    usuarios_aprobados = {
+        u.pk: u for u in Usuario.objects.filter(pk__in=aprobadas_por_usuario.keys())
+    }
+
+    for usuario_id, solicitudes in aprobadas_por_usuario.items():
+        usuario = usuarios_aprobados.get(usuario_id)
+        if usuario is None:
+            informe["caso_c_contradictorios"].append(
+                {
+                    "tipo": "usuario_inexistente",
+                    "usuario_id": usuario_id,
+                    "solicitud_ids": [s.pk for s in solicitudes],
+                }
+            )
+            continue
+
+        if len(solicitudes) > 1:
+            informe["caso_c_contradictorios"].append(
+                {
+                    "tipo": "multiples_solicitudes_aprobadas",
+                    "usuario_id": usuario_id,
+                    "solicitud_ids": [s.pk for s in solicitudes],
+                }
+            )
+            continue
+
+        solicitud = solicitudes[0]
+        existente = clientes_por_usuario.get(usuario_id)
+        if existente is not None:
+            if existente.solicitud_origen_id == solicitud.pk:
+                informe["caso_a_con_anclaje"].append(
+                    {
+                        "usuario_id": usuario_id,
+                        "solicitud_id": solicitud.pk,
+                        "cliente_id": existente.pk,
+                    }
+                )
+            else:
+                informe["caso_c_contradictorios"].append(
+                    {
+                        "tipo": "cliente_vinculado_a_otra_solicitud",
+                        "usuario_id": usuario_id,
+                        "solicitud_ids": [solicitud.pk],
+                        "cliente_id": existente.pk,
+                        "solicitud_origen_actual_id": existente.solicitud_origen_id,
+                    }
+                )
+            continue
+
+        if usuario.rol != "MAYORISTA" and not usuario.es_administrador:
+            informe["caso_c_contradictorios"].append(
+                {
+                    "tipo": "solicitud_aprobada_con_rol_incoherente",
+                    "usuario_id": usuario_id,
+                    "solicitud_ids": [solicitud.pk],
+                    "rol_actual": usuario.rol,
+                }
+            )
+            continue
+
+        nit_limpio = normalizar_nit(solicitud.nit)
+        dueno_nit = nits_activos.get(nit_limpio)
+        if dueno_nit is not None and dueno_nit != usuario_id:
+            informe["caso_c_contradictorios"].append(
+                {
+                    "tipo": "nit_duplicado_en_clientes_activos",
+                    "usuario_id": usuario_id,
+                    "solicitud_ids": [solicitud.pk],
+                    "usuario_conflicto_id": dueno_nit,
+                }
+            )
+            continue
+
+        informe["caso_a_pendientes_anclaje"].append(
+            {
+                "usuario_id": usuario_id,
+                "solicitud_id": solicitud.pk,
+            }
+        )
+
+    mayoristas_sin_aprobada = (
+        Usuario.objects.filter(rol="MAYORISTA")
+        .exclude(pk__in=aprobadas_por_usuario.keys())
+        .order_by("pk")
+    )
+    for usuario in mayoristas_sin_aprobada:
+        if usuario.pk in clientes_por_usuario:
+            continue
+        solicitudes_previas = list(
+            SolicitudMayorista.objects.filter(usuario_id=usuario.pk)
+            .order_by("pk")
+            .values_list("pk", "estado")
+        )
+        informe["caso_b_mayoristas_sin_solicitud"].append(
+            {
+                "usuario_id": usuario.pk,
+                "solicitudes": [
+                    {"solicitud_id": pk, "estado": estado}
+                    for pk, estado in solicitudes_previas
+                ],
+            }
+        )
+
+    usuarios_clientes = {
+        u.pk: u for u in Usuario.objects.filter(pk__in=clientes_por_usuario.keys())
+    }
+    for usuario_id, cliente in clientes_por_usuario.items():
+        usuario = usuarios_clientes.get(usuario_id)
+        if usuario is not None and usuario.rol == "CLIENTE" and not usuario.is_superuser:
+            informe["caso_c_contradictorios"].append(
+                {
+                    "tipo": "cliente_con_usuario_rol_cliente",
+                    "usuario_id": usuario_id,
+                    "cliente_id": cliente.pk,
+                    "solicitud_ids": (
+                        [cliente.solicitud_origen_id]
+                        if cliente.solicitud_origen_id
+                        else []
+                    ),
+                }
+            )
+
+    informe["totales"] = {
+        "caso_a_pendientes_anclaje": len(informe["caso_a_pendientes_anclaje"]),
+        "caso_a_con_anclaje": len(informe["caso_a_con_anclaje"]),
+        "caso_b_mayoristas_sin_solicitud": len(
+            informe["caso_b_mayoristas_sin_solicitud"]
+        ),
+        "caso_c_contradictorios": len(informe["caso_c_contradictorios"]),
+    }
+    return informe
+
+
+# ═══════════════════════════════════════════════════════════════════════
+# VM-18 (JODS-112) · Observaciones comerciales internas (solo lectura)
+# ═══════════════════════════════════════════════════════════════════════
+
+
+def observaciones_de_cliente(cliente):
+    """Devuelve las observaciones internas de un `ClienteMayorista`, recientes primero."""
+    if cliente is None or not getattr(cliente, "pk", None):
+        return ObservacionComercial.objects.none()
+    return (
+        ObservacionComercial.objects.filter(cliente=cliente)
+        .select_related("autor", "cotizacion")
+        .order_by("-creado_en", "-pk")
+    )
+
+
+def observaciones_de_cotizacion(cotizacion):
+    """Observaciones internas vinculadas a una solicitud de cotización concreta."""
+    if cotizacion is None or not getattr(cotizacion, "pk", None):
+        return ObservacionComercial.objects.none()
+    return (
+        ObservacionComercial.objects.filter(cotizacion=cotizacion)
+        .select_related("autor")
+        .order_by("-creado_en", "-pk")
+    )
+
+
+# ═══════════════════════════════════════════════════════════════════════
+# VM-04 (JODS-98) · Solicitudes de cotización personalizada (solo lectura)
+# ═══════════════════════════════════════════════════════════════════════
+
+ESTADOS_COTIZACION_FILTRO = (
+    SolicitudCotizacion.Estado.PENDIENTE,
+    SolicitudCotizacion.Estado.EN_REVISION,
+    SolicitudCotizacion.Estado.ATENDIDA,
+    SolicitudCotizacion.Estado.CERRADA,
+)
+
+
+def variantes_mayoristas_disponibles():
+    """Variantes activas con stock de productos activos (mismo criterio que VM-03)."""
+    from core.models import VarianteProducto
+
+    return (
+        VarianteProducto.objects.filter(
+            activa=True,
+            stock__gt=0,
+            producto__activo=True,
+        )
+        .select_related("producto", "talla", "material")
+        .order_by("producto__nombre", "sku")
+    )
+
+
+def cotizaciones_de_cliente(cliente):
+    """Solicitudes de cotización de un `ClienteMayorista`, recientes primero."""
+    if cliente is None or not getattr(cliente, "pk", None):
+        return SolicitudCotizacion.objects.none()
+    return (
+        SolicitudCotizacion.objects.filter(cliente=cliente)
+        .select_related("cliente", "atendido_por")
+        .prefetch_related(
+            "items__variante__producto",
+            "items__variante__talla",
+            "items__variante__material",
+        )
+        .order_by("-creado_en", "-pk")
+    )
+
+
+def cotizacion_de_usuario(usuario, pk):
+    """Devuelve la cotización `pk` SOLO si pertenece al usuario autenticado."""
+    if not getattr(usuario, "is_authenticated", False):
+        return None
+    return (
+        SolicitudCotizacion.objects.filter(pk=pk, cliente__usuario=usuario)
+        .select_related("cliente", "atendido_por")
+        .prefetch_related(
+            "items__variante__producto",
+            "items__variante__talla",
+            "items__variante__material",
+        )
+        .first()
+    )
+
+
+def listar_cotizaciones_bandeja(estado="", busqueda=""):
+    """Listado filtrable de solicitudes de cotización para el panel comercial."""
+    consulta = (
+        SolicitudCotizacion.objects.select_related(
+            "cliente", "cliente__usuario", "atendido_por"
+        )
+        .prefetch_related("items")
+        .order_by("-creado_en", "-pk")
+    )
+    estado_norm = (estado or "").upper()
+    if estado_norm in ESTADOS_COTIZACION_FILTRO:
+        consulta = consulta.filter(estado=estado_norm)
+
+    texto = (busqueda or "").strip()
+    if texto:
+        filtro = (
+            Q(cliente__nombre_comercial__icontains=texto)
+            | Q(cliente__nit__icontains=texto)
+            | Q(cliente__correo__icontains=texto)
+            | Q(notas_cliente__icontains=texto)
+        )
+        if texto.isdigit():
+            filtro = filtro | Q(pk=int(texto))
+        consulta = consulta.filter(filtro)
+    return consulta
+
+
+def resumen_cotizaciones_bandeja():
+    """Conteo de solicitudes de cotización por estado para tarjetas de resumen."""
+    conteo = dict(
+        SolicitudCotizacion.objects.values_list("estado")
+        .annotate(total=Count("pk"))
+        .values_list("estado", "total")
+    )
+    resumen = {clave: conteo.get(clave, 0) for clave in ESTADOS_COTIZACION_FILTRO}
+    resumen["TODOS"] = sum(resumen.values())
+    return resumen
+
+
+def cotizacion_para_panel(pk):
+    """Detalle completo de una `SolicitudCotizacion` para el equipo comercial."""
+    return (
+        SolicitudCotizacion.objects.select_related(
+            "cliente", "cliente__usuario", "atendido_por"
+        )
+        .prefetch_related(
+            "items__variante__producto",
+            "items__variante__talla",
+            "items__variante__material",
+        )
+        .filter(pk=pk)
+        .first()
+    )

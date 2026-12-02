@@ -1,4 +1,10 @@
-"""Pruebas de VM-18 (alternativa A): detalle de producto con precio de referencia.
+"""Pruebas de VM-03 (JODS-97): detalle de producto con cálculo de precio de referencia.
+
+Nota de trazabilidad (ADR 0003 / ADR 0004): este archivo conserva su nombre
+histórico `test_vm18_detalle.py` por compatibilidad, pero prueba el cálculo
+orientativo del detalle de producto (Alternativa A), que pertenece a **VM-03
+(`JODS-97`)**. La historia **VM-18 (`JODS-112`)** corresponde a observaciones
+comerciales internas (`test_paso5_vm18_observaciones.py`).
 
 Lo que se comprueba, en el orden de la historia:
 
