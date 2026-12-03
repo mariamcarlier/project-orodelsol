@@ -310,7 +310,14 @@ class ComandosDemoTests(TestCase):
         self.assertEqual(conteos_primera_carga, (10, 10, 3, 2))
         self.assertEqual(conteos_segunda_carga, conteos_primera_carga)
         self.assertEqual(User.objects.count(), self.clientes_originales)
-        self.assertEqual(Producto.objects.filter(nombre__startswith="[DEMO]", activo=True, es_borrador=False).count(), 10)
+        self.assertEqual(
+            Producto.objects.filter(
+                nombre__startswith="[DEMO]",
+                activo=True,
+                es_borrador=False,
+            ).count(),
+            10,
+        )
         self.assertTrue(
             VarianteProducto.objects.filter(
                 producto__nombre__startswith="[DEMO]",

@@ -32,6 +32,7 @@ from .vistas_galeria import contexto_galeria
 # específico de cada vista. Es la misma política que usa el dashboard.
 # ---------------------------------------------------------------------------
 
+
 class StaffPermissionMixin(PermissionRequiredMixin):
     """Exige is_staff y el permiso Django indicado en cada vista."""
 
@@ -48,6 +49,7 @@ class StaffPermissionMixin(PermissionRequiredMixin):
 # ---------------------------------------------------------------------------
 # Catálogo público (sin restricción de acceso)
 # ---------------------------------------------------------------------------
+
 
 def inicio(request):
     colecciones = Coleccion.objects.filter(activa=True).annotate(
@@ -67,7 +69,6 @@ def inicio(request):
         "core/index.html",
         {"colecciones": colecciones, "productos": productos},
     )
-
 
 
 def catalogo(request):
@@ -132,8 +133,8 @@ def producto_piedra_disponible(request, pk, ref):
 # Productos — vistas de función protegidas con is_staff + has_perm
 # ---------------------------------------------------------------------------
 
-@staff_member_required
 
+@staff_member_required
 def producto_listar(request):
     if not request.user.has_perm("core.view_producto"):
         raise PermissionDenied
@@ -193,6 +194,7 @@ def producto_eliminar(request, pk):
 # ---------------------------------------------------------------------------
 # Colecciones — CBV protegidas con StaffPermissionMixin
 # ---------------------------------------------------------------------------
+
 
 class ColeccionListView(StaffPermissionMixin, ListView):
     http_method_names = ["get", "head", "options"]

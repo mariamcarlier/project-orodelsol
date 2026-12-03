@@ -1,17 +1,25 @@
 from decimal import Decimal
+
 from django.conf import settings
 from django.db import models
 
 
 class Impuesto(models.Model):
     nombre = models.CharField(max_length=50, unique=True, help_text="Ej: IVA 19%")
-    tasa = models.DecimalField(max_digits=5, decimal_places=2, help_text="Porcentaje, ej: 19.00")
-    
-    #en aplicaciones financieras (como el comercio electrónico de joyería) los redondeos de los decimales deben ser exactos; los flotantes suelen dar problemas de precisión.
-    
-    
-    vigente = models.BooleanField(default=True, help_text="Indica si el impuesto aplica actualmente")
-    
+    tasa = models.DecimalField(
+        max_digits=5,
+        decimal_places=2,
+        help_text="Porcentaje, ej: 19.00",
+    )
+
+    # En aplicaciones financieras (como el comercio electrónico de joyería) los
+    # redondeos de los decimales deben ser exactos; los flotantes suelen dar
+    # problemas de precisión.
+    vigente = models.BooleanField(
+        default=True,
+        help_text="Indica si el impuesto aplica actualmente",
+    )
+
     class Meta:
         verbose_name = "Impuesto"
         verbose_name_plural = "Impuestos"
@@ -21,20 +29,35 @@ class Impuesto(models.Model):
 
 
 class Moneda(models.Model):
-    codigo_iso  = models.CharField(max_length=3, unique=True, help_text="Código ISO 4217. Ej: COP, USD, EUR")
-    nombre      = models.CharField(max_length=50, help_text="Nombre completo. Ej: Peso colombiano")
-    simbolo     = models.CharField(max_length=5,  help_text="Símbolo. Ej: $, €, £")
-    tasa_cambio = models.DecimalField(max_digits=12, decimal_places=4, default=1.0000,
-                                      help_text="Tasa respecto a la moneda principal. La principal siempre vale 1.")
-    es_principal = models.BooleanField(default=False,
-                                       help_text="Solo puede haber una moneda principal activa a la vez.")
-    activa = models.BooleanField(default=True,
-                                 help_text="Monedas inactivas no se ofrecen al usuario.")
+    codigo_iso = models.CharField(
+        max_length=3,
+        unique=True,
+        help_text="Código ISO 4217. Ej: COP, USD, EUR",
+    )
+    nombre = models.CharField(
+        max_length=50,
+        help_text="Nombre completo. Ej: Peso colombiano",
+    )
+    simbolo = models.CharField(max_length=5, help_text="Símbolo. Ej: $, €, £")
+    tasa_cambio = models.DecimalField(
+        max_digits=12,
+        decimal_places=4,
+        default=1.0000,
+        help_text="Tasa respecto a la moneda principal. La principal siempre vale 1.",
+    )
+    es_principal = models.BooleanField(
+        default=False,
+        help_text="Solo puede haber una moneda principal activa a la vez.",
+    )
+    activa = models.BooleanField(
+        default=True,
+        help_text="Monedas inactivas no se ofrecen al usuario.",
+    )
 
     class Meta:
-        verbose_name        = "Moneda"
+        verbose_name = "Moneda"
         verbose_name_plural = "Monedas"
-        ordering            = ['-es_principal', 'codigo_iso']  # noqa: RUF012
+        ordering = ["-es_principal", "codigo_iso"]  # noqa: RUF012
 
     def save(self, *args, **kwargs):
         """
@@ -59,15 +82,28 @@ class Moneda(models.Model):
 
 
 class Idioma(models.Model):
-    codigo       = models.CharField(max_length=10, unique=True, help_text="Código de idioma. Ej: es, en, fr, pt")
-    nombre       = models.CharField(max_length=50, help_text="Nombre descriptivo del idioma. Ej: Español, English")
-    es_principal = models.BooleanField(default=False, help_text="Solo puede haber un idioma principal por defecto a la vez.")
-    activo       = models.BooleanField(default=True, help_text="Idiomas inactivos no se ofrecen al usuario.")
+    codigo = models.CharField(
+        max_length=10,
+        unique=True,
+        help_text="Código de idioma. Ej: es, en, fr, pt",
+    )
+    nombre = models.CharField(
+        max_length=50,
+        help_text="Nombre descriptivo del idioma. Ej: Español, English",
+    )
+    es_principal = models.BooleanField(
+        default=False,
+        help_text="Solo puede haber un idioma principal por defecto a la vez.",
+    )
+    activo = models.BooleanField(
+        default=True,
+        help_text="Idiomas inactivos no se ofrecen al usuario.",
+    )
 
     class Meta:
-        verbose_name        = "Idioma"
+        verbose_name = "Idioma"
         verbose_name_plural = "Idiomas"
-        ordering            = ['-es_principal', 'codigo']  # noqa: RUF012
+        ordering = ["-es_principal", "codigo"]  # noqa: RUF012
 
     def save(self, *args, **kwargs):
         """
@@ -88,22 +124,64 @@ class Idioma(models.Model):
 
 
 class ParametroGeneral(models.Model):
-    nombre_tienda       = models.CharField(max_length=100, default='Oro del Sol', help_text="Nombre comercial de la joyería")
-    lema                = models.CharField(max_length=200, default='Joyería exclusiva en anillos de oro de 18K', blank=True, help_text="Lema o eslogan de la marca")
-    nit                 = models.CharField(max_length=30, default='900.123.456-7', help_text="Identificación tributaria (NIT/RUT)")
-    correo_contacto     = models.EmailField(default='contacto@orodelsol.com', help_text="Correo electrónico de contacto y atención")
-    telefono_contacto   = models.CharField(max_length=30, default='+57 300 123 4567', help_text="Número telefónico / WhatsApp de atención")
-    direccion           = models.CharField(max_length=200, default='Calle de la Joyería # 18K-01', help_text="Dirección física del showroom o taller")
-    ciudad              = models.CharField(max_length=100, default='Bogotá, Colombia', help_text="Ciudad y país sede")
-    horario_atencion    = models.CharField(max_length=150, default='Lunes a Sábado: 9:00 AM - 7:00 PM', blank=True, help_text="Horarios de atención al público")
+    nombre_tienda = models.CharField(
+        max_length=100,
+        default="Oro del Sol",
+        help_text="Nombre comercial de la joyería",
+    )
+    lema = models.CharField(
+        max_length=200,
+        default="Joyería exclusiva en anillos de oro de 18K",
+        blank=True,
+        help_text="Lema o eslogan de la marca",
+    )
+    nit = models.CharField(
+        max_length=30,
+        default="900.123.456-7",
+        help_text="Identificación tributaria (NIT/RUT)",
+    )
+    correo_contacto = models.EmailField(
+        default="contacto@orodelsol.com",
+        help_text="Correo electrónico de contacto y atención",
+    )
+    telefono_contacto = models.CharField(
+        max_length=30,
+        default="+57 300 123 4567",
+        help_text="Número telefónico / WhatsApp de atención",
+    )
+    direccion = models.CharField(
+        max_length=200,
+        default="Calle de la Joyería # 18K-01",
+        help_text="Dirección física del showroom o taller",
+    )
+    ciudad = models.CharField(
+        max_length=100,
+        default="Bogotá, Colombia",
+        help_text="Ciudad y país sede",
+    )
+    horario_atencion = models.CharField(
+        max_length=150,
+        default="Lunes a Sábado: 9:00 AM - 7:00 PM",
+        blank=True,
+        help_text="Horarios de atención al público",
+    )
 
     # Auditoría (Escenario 1 — CFG-01: quién y cuándo)
-    actualizado_por     = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
-                                            related_name='parametros_actualizados', verbose_name="Actualizado por")
-    fecha_actualizacion = models.DateTimeField(auto_now=True, verbose_name="Fecha de actualización")
+    actualizado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="parametros_actualizados",
+        verbose_name="Actualizado por",
+    )
+    fecha_actualizacion = models.DateTimeField(
+        auto_now=True,
+        verbose_name="Fecha de actualización",
+    )
 
     class Meta:
-        verbose_name        = "Parámetro General"
+        verbose_name = "Parámetro General"
         verbose_name_plural = "Parámetros Generales"
 
     def save(self, *args, **kwargs):
@@ -175,13 +253,19 @@ class MetodoPago(models.Model):
     nombre = models.CharField(
         max_length=100,
         unique=True,
-        help_text="Nombre comercial o etiqueta del método. Ej: Bancolombia Transferencia, Nequi, Daviplata.",
+        help_text=(
+            "Nombre comercial o etiqueta del método. "
+            "Ej: Bancolombia Transferencia, Nequi, Daviplata."
+        ),
     )
     tipo = models.CharField(
         max_length=20,
         choices=TIPO_CHOICES,
         default="TRANSFERENCIA",
-        help_text="Tipo de método de pago manual (enfoque en transferencias con validación de comprobante).",
+        help_text=(
+            "Tipo de método de pago manual "
+            "(enfoque en transferencias con validación de comprobante)."
+        ),
     )
     banco = models.CharField(
         max_length=100,
@@ -214,7 +298,10 @@ class MetodoPago(models.Model):
         help_text="NIT o documento de identidad del titular.",
     )
     instrucciones = models.TextField(
-        help_text="Instrucciones paso a paso para el cliente (datos de pago y envío de comprobante/captura).",
+        help_text=(
+            "Instrucciones paso a paso para el cliente "
+            "(datos de pago y envío de comprobante/captura)."
+        ),
     )
     activo = models.BooleanField(
         default=True,
@@ -244,23 +331,34 @@ class PoliticaComercial(models.Model):
         max_digits=12,
         decimal_places=2,
         default=Decimal("0.00"),
-        help_text="Monto mínimo de compra para clientes particulares (B2C) en COP. 0 significa sin mínimo.",
+        help_text=(
+            "Monto mínimo de compra para clientes particulares (B2C) en COP. "
+            "0 significa sin mínimo."
+        ),
     )
     monto_minimo_compra_b2b = models.DecimalField(
         max_digits=12,
         decimal_places=2,
         default=Decimal("0.00"),
-        help_text="Monto mínimo de compra para clientes mayoristas (B2B) en COP. 0 significa sin mínimo.",
+        help_text=(
+            "Monto mínimo de compra para clientes mayoristas (B2B) en COP. "
+            "0 significa sin mínimo."
+        ),
     )
     monto_minimo_envio_gratis = models.DecimalField(
         max_digits=12,
         decimal_places=2,
         default=Decimal("0.00"),
-        help_text="Subtotal a partir del cual el envío nacional es gratuito. 0 desactiva el beneficio.",
+        help_text=(
+            "Subtotal a partir del cual el envío nacional es gratuito. "
+            "0 desactiva el beneficio."
+        ),
     )
     tiempo_reserva_carrito_minutos = models.PositiveIntegerField(
         default=60,
-        help_text="Tiempo en minutos que se retiene el inventario en el carrito antes de liberarlo.",
+        help_text=(
+            "Tiempo en minutos que se retiene el inventario en el carrito antes de liberarlo."
+        ),
     )
     vigencia_cupones_dias = models.PositiveIntegerField(
         default=30,
@@ -344,11 +442,15 @@ class PlantillaDocumento(models.Model):
     )
     archivo = models.FileField(
         upload_to="plantillas_documentos/%Y/%m/",
-        help_text="Archivo de plantilla en formato PDF (.pdf) o Word (.docx), tamaño máx. 10 MB.",
+        help_text=(
+            "Archivo de plantilla en formato PDF (.pdf) o Word (.docx), tamaño máx. 10 MB."
+        ),
     )
     version = models.PositiveIntegerField(
         default=1,
-        help_text="Número secuencial de versión. Se incrementa automáticamente en nuevas publicaciones.",
+        help_text=(
+            "Número secuencial de versión. Se incrementa automáticamente en nuevas publicaciones."
+        ),
     )
     activa = models.BooleanField(
         default=True,
@@ -417,7 +519,9 @@ class PlantillaDocumento(models.Model):
             try:
                 url = self.archivo.url
                 return format_html(
-                    '<a href="{}" target="_blank" rel="noopener noreferrer" style="color: var(--color-dorado, #bfa15f); text-decoration: underline;">{}</a>',
+                    '<a href="{}" target="_blank" rel="noopener noreferrer" '
+                    'style="color: var(--color-dorado, #bfa15f); '
+                    'text-decoration: underline;">{}</a>',
                     url,
                     nombre,
                 )
@@ -443,7 +547,9 @@ class PlantillaDocumento(models.Model):
         super().save(*args, **kwargs)
 
         if self.activa:
-            PlantillaDocumento.objects.filter(tipo=self.tipo).exclude(pk=self.pk).update(activa=False)
+            PlantillaDocumento.objects.filter(tipo=self.tipo).exclude(pk=self.pk).update(
+                activa=False
+            )
 
     @classmethod
     def obtener_vigente(cls, tipo):
@@ -451,4 +557,8 @@ class PlantillaDocumento(models.Model):
 
         Punto de integración para Pedidos, Facturación y Certificados de autenticidad.
         """
-        return cls.objects.filter(tipo=tipo, activa=True).order_by("-version", "-creado_en").first()
+        return (
+            cls.objects.filter(tipo=tipo, activa=True)
+            .order_by("-version", "-creado_en")
+            .first()
+        )

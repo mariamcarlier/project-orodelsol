@@ -129,7 +129,10 @@ class ConfiguracionParaElNavegadorTests(_BasePantalla):
         self.assertEqual(html.count('<script id="galeria-config-'), 2)
         self.assertEqual(html.count(f'<script id="galeria-config-{self.producto.pk}"'), 1)
         self.assertEqual(html.count(f'<script id="galeria-config-{otro.pk}"'), 1)
-        self.assertEqual(configuracion_de(panel, self.producto)["libres"], MAX_IMAGENES_POR_PRODUCTO - 2)
+        self.assertEqual(
+            configuracion_de(panel, self.producto)["libres"],
+            MAX_IMAGENES_POR_PRODUCTO - 2,
+        )
 
 
 class ControlesDelRedisenoTests(_BasePantalla):
@@ -197,7 +200,11 @@ class ControlesDelRedisenoTests(_BasePantalla):
             )
         # El campo es visible sin JavaScript; las flechas lo sustituyen con él.
         self.assertContains(respuesta, '<span>Posición</span>', count=2)
-        self.assertContains(respuesta, 'min="1" max="2" step="1" inputmode="numeric" required', count=2)
+        self.assertContains(
+            respuesta,
+            'min="1" max="2" step="1" inputmode="numeric" required',
+            count=2,
+        )
 
     def test_la_principal_sigue_siendo_un_control_accesible(self):
         galeria.agregar_archivos(self.producto, fotos(2))

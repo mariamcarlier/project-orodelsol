@@ -63,7 +63,6 @@ INSTALLED_APPS = [
 ]
 
 
-
 SITE_ID = 1
 
 AUTH_USER_MODEL = 'usuarios.Usuario'
@@ -128,9 +127,8 @@ AUTH_PASSWORD_VALIDATORS = [
     },
     {
         "NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"
-     },
+    },
 ]
-
 
 
 ACCOUNT_LOGIN_METHODS = {"email"}
@@ -162,7 +160,6 @@ if GOOGLE_OAUTH_ENABLED:
         "AUTH_PARAMS": {"prompt": "select_account"},
         "OAUTH_PKCE_ENABLED": True,
     }
-
 
 
 # Internationalization
@@ -227,3 +224,4 @@ CSRF_COOKIE_SECURE = not DEBUG
 # Optimización para pruebas (tests)
 if "test" in sys.argv:
     PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
+

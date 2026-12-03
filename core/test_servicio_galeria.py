@@ -44,7 +44,6 @@ def url(n):
     return f"https://example.com/{n}.jpg"
 
 
-
 class _Base(TestCase):
     def setUp(self):
         carpeta = tempfile.mkdtemp(prefix="galeria-test-")

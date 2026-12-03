@@ -237,7 +237,8 @@ class MetodoPagoCFG06Tests(TestCase):
             "metodos_pago-nuevo-titular": "Joyas Oro del Sol S.A.S.",
             "metodos_pago-nuevo-documento_titular": "900.123.456-7",
             "metodos_pago-nuevo-instrucciones": (
-                "Realiza la transferencia a la cuenta de ahorros y adjunta la captura o comprobante."
+                "Realiza la transferencia a la cuenta de ahorros "
+                "y adjunta la captura o comprobante."
             ),
             "metodos_pago-nuevo-activo": "on",
             "metodos_pago-nuevo-orden": "1",
@@ -260,7 +261,9 @@ class MetodoPagoCFG06Tests(TestCase):
             "metodos_pago-nuevo-tipo_cuenta": "BILLETERA",
             "metodos_pago-nuevo-numero_cuenta": "3001234567",
             "metodos_pago-nuevo-titular": "Oro del Sol",
-            "metodos_pago-nuevo-instrucciones": "Envía el dinero a la línea Nequi y sube tu comprobante.",
+            "metodos_pago-nuevo-instrucciones": (
+                "Envía el dinero a la línea Nequi y sube tu comprobante."
+            ),
             "metodos_pago-nuevo-activo": "on",
             "metodos_pago-nuevo-orden": "2",
         })
@@ -335,14 +338,19 @@ class MetodoPagoCFG06Tests(TestCase):
             f"metodos_pago-{metodo.pk}-numero_cuenta": "111-222-333",
             f"metodos_pago-{metodo.pk}-titular": "Oro del Sol S.A.S.",
             f"metodos_pago-{metodo.pk}-documento_titular": "900.123.456-7",
-            f"metodos_pago-{metodo.pk}-instrucciones": "Nueva instrucción actualizada con soporte de WhatsApp",
+            f"metodos_pago-{metodo.pk}-instrucciones": (
+                "Nueva instrucción actualizada con soporte de WhatsApp"
+            ),
             f"metodos_pago-{metodo.pk}-orden": "0",
             # Sin activo -> se desmarca
         })
         self.assertRedirects(response, f"{self.url}#registros")
         metodo.refresh_from_db()
         self.assertEqual(metodo.titular, "Oro del Sol S.A.S.")
-        self.assertEqual(metodo.instrucciones, "Nueva instrucción actualizada con soporte de WhatsApp")
+        self.assertEqual(
+            metodo.instrucciones,
+            "Nueva instrucción actualizada con soporte de WhatsApp",
+        )
         self.assertFalse(metodo.activo)
 
     def test_accion_masiva_activa_y_desactiva_metodos(self):
@@ -519,7 +527,10 @@ class PoliticaComercialCFG08Tests(TestCase):
         politica.save()
 
         # Validación cliente regular (B2C)
-        valido_b2c, requerido_b2c = politica.validar_monto_minimo(self.cliente_user, Decimal("30000.00"))
+        valido_b2c, requerido_b2c = politica.validar_monto_minimo(
+            self.cliente_user,
+            Decimal("30000.00"),
+        )
         self.assertFalse(valido_b2c)
         self.assertEqual(requerido_b2c, Decimal("50000.00"))
 
@@ -527,7 +538,10 @@ class PoliticaComercialCFG08Tests(TestCase):
         self.assertTrue(valido_b2c_ok)
 
         # Validación mayorista (B2B)
-        valido_b2b, requerido_b2b = politica.validar_monto_minimo(self.mayorista_user, Decimal("150000.00"))
+        valido_b2b, requerido_b2b = politica.validar_monto_minimo(
+            self.mayorista_user,
+            Decimal("150000.00"),
+        )
         self.assertFalse(valido_b2b)
         self.assertEqual(requerido_b2b, Decimal("200000.00"))
 
@@ -629,7 +643,9 @@ class PlantillaDocumentoCFG07Tests(TestCase):
             "plantillas_documentos-nuevo-tipo": "CERTIFICADO",
             "plantillas_documentos-nuevo-archivo": archivo_pdf,
             "plantillas_documentos-nuevo-activa": "on",
-            "plantillas_documentos-nuevo-descripcion": "Versión inicial del certificado oficial de pureza",
+            "plantillas_documentos-nuevo-descripcion": (
+                "Versión inicial del certificado oficial de pureza"
+            ),
         })
         self.assertRedirects(response, f"{self.url}#registros")
         self.assertEqual(PlantillaDocumento.objects.count(), 1)
@@ -665,7 +681,11 @@ class PlantillaDocumentoCFG07Tests(TestCase):
 
     def test_versionado_conserva_anterior_e_incrementa_version_y_vigencia(self):
         # 1. Crear versión 1
-        archivo_v1 = SimpleUploadedFile("cert_v1.pdf", b"%PDF-1.4 version 1", content_type="application/pdf")
+        archivo_v1 = SimpleUploadedFile(
+            "cert_v1.pdf",
+            b"%PDF-1.4 version 1",
+            content_type="application/pdf",
+        )
         self.client.post(self.url, {
             "recurso": "plantillas_documentos",
             "accion": "create",
@@ -682,7 +702,11 @@ class PlantillaDocumentoCFG07Tests(TestCase):
         archivo_v1_nombre = v1.archivo.name
 
         # 2. Subir versión 2 (marcada como activa)
-        archivo_v2 = SimpleUploadedFile("cert_v2.pdf", b"%PDF-1.4 version 2 mejorada", content_type="application/pdf")
+        archivo_v2 = SimpleUploadedFile(
+            "cert_v2.pdf",
+            b"%PDF-1.4 version 2 mejorada",
+            content_type="application/pdf",
+        )
         self.client.post(self.url, {
             "recurso": "plantillas_documentos",
             "accion": "create",
@@ -728,7 +752,9 @@ class PlantillaDocumentoCFG07Tests(TestCase):
         self.assertEqual(PlantillaDocumento.objects.count(), 0)
         formulario = response.context["recurso"]["crear_formulario"]
         self.assertIn("archivo", formulario.errors)
-        self.assertTrue(any("Formato de archivo no permitido" in e for e in formulario.errors["archivo"]))
+        self.assertTrue(
+            any("Formato de archivo no permitido" in e for e in formulario.errors["archivo"])
+        )
 
     def test_rechaza_archivo_que_supera_tamano_maximo_10mb(self):
         # Archivo simulado de 11 MB
@@ -750,7 +776,12 @@ class PlantillaDocumentoCFG07Tests(TestCase):
         self.assertEqual(PlantillaDocumento.objects.count(), 0)
         formulario = response.context["recurso"]["crear_formulario"]
         self.assertIn("archivo", formulario.errors)
-        self.assertTrue(any("excede el tamaño máximo permitido de 10 MB" in e for e in formulario.errors["archivo"]))
+        self.assertTrue(
+            any(
+                "excede el tamaño máximo permitido de 10 MB" in e
+                for e in formulario.errors["archivo"]
+            )
+        )
 
     def test_rechaza_campos_obligatorios_vacios(self):
         # Sin nombre ni archivo
@@ -767,7 +798,11 @@ class PlantillaDocumentoCFG07Tests(TestCase):
         self.assertIn("archivo", formulario.errors)
 
     def test_edicion_metadatos_plantilla(self):
-        archivo_pdf = SimpleUploadedFile("garantia.pdf", b"%PDF-1.4 garantia", content_type="application/pdf")
+        archivo_pdf = SimpleUploadedFile(
+            "garantia.pdf",
+            b"%PDF-1.4 garantia",
+            content_type="application/pdf",
+        )
         plantilla = PlantillaDocumento.objects.create(
             nombre="Garantía Estándar",
             tipo="GARANTIA",
@@ -783,7 +818,9 @@ class PlantillaDocumentoCFG07Tests(TestCase):
             "registro": str(plantilla.pk),
             f"plantillas_documentos-{plantilla.pk}-nombre": "Garantía Estándar Modificada",
             f"plantillas_documentos-{plantilla.pk}-tipo": "GARANTIA",
-            f"plantillas_documentos-{plantilla.pk}-descripcion": "Ajuste de descripción sin cambiar archivo",
+            f"plantillas_documentos-{plantilla.pk}-descripcion": (
+                "Ajuste de descripción sin cambiar archivo"
+            ),
         })
         self.assertRedirects(response, f"{self.url}#registros")
         plantilla.refresh_from_db()
@@ -795,17 +832,32 @@ class PlantillaDocumentoCFG07Tests(TestCase):
         # 1. Crear versión 1 inactiva y versión 2 activa de CERTIFICADO
         pdf1 = SimpleUploadedFile("cert1.pdf", b"%PDF v1", content_type="application/pdf")
         p1 = PlantillaDocumento.objects.create(
-            nombre="Cert v1", tipo="CERTIFICADO", archivo=pdf1, version=1, activa=False, subido_por=self.admin_user
+            nombre="Cert v1",
+            tipo="CERTIFICADO",
+            archivo=pdf1,
+            version=1,
+            activa=False,
+            subido_por=self.admin_user,
         )
         pdf2 = SimpleUploadedFile("cert2.pdf", b"%PDF v2", content_type="application/pdf")
         p2 = PlantillaDocumento.objects.create(
-            nombre="Cert v2", tipo="CERTIFICADO", archivo=pdf2, version=2, activa=True, subido_por=self.admin_user
+            nombre="Cert v2",
+            tipo="CERTIFICADO",
+            archivo=pdf2,
+            version=2,
+            activa=True,
+            subido_por=self.admin_user,
         )
 
         # 2. Crear GARANTIA activa
         pdf_gar = SimpleUploadedFile("gar.pdf", b"%PDF gar", content_type="application/pdf")
         p_gar = PlantillaDocumento.objects.create(
-            nombre="Garantía Vigente", tipo="GARANTIA", archivo=pdf_gar, version=1, activa=True, subido_por=self.admin_user
+            nombre="Garantía Vigente",
+            tipo="GARANTIA",
+            archivo=pdf_gar,
+            version=1,
+            activa=True,
+            subido_por=self.admin_user,
         )
 
         # Verificación mediante método de dominio
@@ -824,10 +876,20 @@ class PlantillaDocumentoCFG07Tests(TestCase):
         pdf1 = SimpleUploadedFile("doc1.pdf", b"%PDF 1", content_type="application/pdf")
         pdf2 = SimpleUploadedFile("doc2.pdf", b"%PDF 2", content_type="application/pdf")
         p1 = PlantillaDocumento.objects.create(
-            nombre="Doc 1", tipo="CERTIFICADO", archivo=pdf1, version=1, activa=True, subido_por=self.admin_user
+            nombre="Doc 1",
+            tipo="CERTIFICADO",
+            archivo=pdf1,
+            version=1,
+            activa=True,
+            subido_por=self.admin_user,
         )
         p2 = PlantillaDocumento.objects.create(
-            nombre="Doc 2", tipo="GARANTIA", archivo=pdf2, version=1, activa=True, subido_por=self.admin_user
+            nombre="Doc 2",
+            tipo="GARANTIA",
+            archivo=pdf2,
+            version=1,
+            activa=True,
+            subido_por=self.admin_user,
         )
 
         response = self.client.post(self.url, {
@@ -851,6 +913,3 @@ class PlantillaDocumentoCFG07Tests(TestCase):
         self.assertEqual(res2.status_code, 302)
         self.assertEqual(res2["Location"], self.url)
 
-
-        
-        

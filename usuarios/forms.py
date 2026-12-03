@@ -171,7 +171,9 @@ class RegistroUsuarioForm(UserCreationForm):
         if email and Usuario.objects.filter(email__iexact=email).exclude(
             pk=self.instance.pk
         ).exists():
-            raise forms.ValidationError("Ya hay registrado un usuario con esta dirección de correo electrónico.")
+            raise forms.ValidationError(
+                "Ya hay registrado un usuario con esta dirección de correo electrónico."
+            )
         return email.lower() if email else email
 
     def save(self, commit=True):
@@ -203,6 +205,8 @@ class RegistroClienteForm(RegistroUsuarioForm):
         if commit:
             usuario.save()
         return usuario
+
+
 class AllauthCrearCuentaForm(SignupForm):
     first_name = forms.CharField(
         label="Nombre",

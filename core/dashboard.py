@@ -179,12 +179,18 @@ class ProductoForm(forms.ModelForm):
             "piedras": "Piedras disponibles",
         }
         help_texts = {
-            "codigo": "Déjalo vacío para generarlo automáticamente. Una vez creado no se puede cambiar.",
+            "codigo": (
+                "Déjalo vacío para generarlo automáticamente. "
+                "Una vez creado no se puede cambiar."
+            ),
             "es_borrador": "Un borrador no se muestra en la tienda aunque esté activo.",
             "imagen_url": (
                 "Solo se usa mientras el producto no tenga fotografías en su galería."
             ),
-            "piedras": "Solo las marcadas se muestran al cliente. Desmarcar = desactivar para este producto.",
+            "piedras": (
+                "Solo las marcadas se muestran al cliente. "
+                "Desmarcar = desactivar para este producto."
+            ),
         }
         widgets = {
             "codigo": forms.TextInput(attrs={"class": "form-control"}),
@@ -792,6 +798,7 @@ def construir_menu(recursos, clave_activa=None):
             )
     return {"sueltos": sueltos, "grupos": grupos}
 
+
 def construir_migas(clave=None):
     """Arma las migas de pan: Panel > [grupo] > [recurso].
 
@@ -1044,7 +1051,7 @@ def crear_contexto(request, clave, formularios=None, formulario_abierto=None):
         "bulk_field": configuracion.get("bulk_field") if puede_cambiar else None,
         "abrir_crear": formulario_abierto == (clave, "create", ""),
     }
-    
+
     if modelo is Producto and puede_cambiar:
         for fila in filas:
             formset_key = (clave, "formset", str(fila["objeto"].pk))
@@ -1052,13 +1059,13 @@ def crear_contexto(request, clave, formularios=None, formulario_abierto=None):
                 fila["variante_formset"] = formularios[formset_key]
             else:
                 fila["variante_formset"] = VarianteFormSet(
-                    instance=fila["objeto"], 
-                    prefix=f"variantes-{fila['objeto'].pk}"
+                    instance=fila["objeto"],
+                    prefix=f"variantes-{fila['objeto'].pk}",
                 )
         adjuntar_galerias(request, filas)
 
     return {
-        "recursos": menu, 
+        "recursos": menu,
         "recurso": recurso,
         "menu_lateral": construir_menu(menu, clave),
         "menu_panel": construir_menu_panel(request.user, clave),
@@ -1127,7 +1134,7 @@ def procesar_accion(request, clave, configuracion):
             return _redirigir_al_modulo(request)
         if not request.user.has_perm(permiso(modelo, "change")):
             raise PermissionDenied
-        
+
         objetivos = modelo.objects.filter(pk__in=ids)
         omitidos = 0
         cambios = {campo: estado == "1"}
@@ -1223,7 +1230,7 @@ def procesar_accion(request, clave, configuracion):
 def admin_dashboard(request):
     if request.method != "GET":
         return HttpResponseNotAllowed(["GET"])
-    
+
     recursos = recursos_visibles(request.user)
     return render(
         request,

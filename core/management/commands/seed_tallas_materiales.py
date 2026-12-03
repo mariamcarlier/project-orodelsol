@@ -55,6 +55,7 @@ TALLAS_DATA = {
     Decimal('13.0'): {'diametro': Decimal('22.30'), 'nacional': '24'},
 }
 
+
 class Command(BaseCommand):
     help = "Carga tallas US, materiales y piedras base (idempotente)."
 
