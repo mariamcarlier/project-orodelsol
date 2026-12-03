@@ -2,20 +2,16 @@ from datetime import date
 import re
 from unittest.mock import patch
 
-from django.contrib.auth import get_user_model
-from django.core import mail
-from django.core.cache import cache
-from django.db import IntegrityError, transaction
-from django.test import Client, TestCase
-from django.urls import reverse
 from allauth.socialaccount.models import SocialApp
-from django.contrib.auth import get_user_model
 from django.conf import settings
+from django.contrib.auth import get_user_model
 from django.contrib.sites.models import Site
 from django.core import mail
 from django.core.cache import cache
+from django.db import IntegrityError, transaction
 from django.test import Client, RequestFactory, TestCase, override_settings
 from django.urls import reverse
+
 from .adapters import UsuarioAccountAdapter
 from .models import Usuario
 
@@ -1053,7 +1049,11 @@ class CabeceraDeCuentaTests(TestCase):
         self.usuario.save()
         response = self.pagina()
         self.assertNotContains(response, "<b>Eva</b>")
-        self.assertContains(response, "Te damos la bienvenida, <em>&lt;b&gt;Eva&lt;/b&gt;</em>", html=False)
+        self.assertContains(
+            response,
+            "Te damos la bienvenida, <em>&lt;b&gt;Eva&lt;/b&gt;</em>",
+            html=False,
+        )
 
     def test_sin_imagen_solo_se_ve_el_degradado(self):
         response = self.pagina()
@@ -1218,7 +1218,11 @@ class RolEfectivoYSaludoTests(TestCase):
         self.assertEqual(usuario.tipo_cuenta, "Administrador")
 
     def test_roles_normales(self):
-        for rol, etiqueta in (("CLIENTE", "Cliente"), ("MAYORISTA", "Mayorista"), ("ADMIN", "Administrador")):
+        for rol, etiqueta in (
+            ("CLIENTE", "Cliente"),
+            ("MAYORISTA", "Mayorista"),
+            ("ADMIN", "Administrador"),
+        ):
             with self.subTest(rol=rol):
                 usuario = self.usuario(rol=rol)
 
@@ -1261,13 +1265,18 @@ class TarjetasYSeccionesTests(TestCase):
 
         for slug, pagina in PAGINAS.items():
             with self.subTest(pagina=slug):
-                roles_con_tarjeta = set().union(*(t["roles"] for t in TARJETAS if t["slug"] == slug))
+                roles_con_tarjeta = set().union(
+                    *(t["roles"] for t in TARJETAS if t["slug"] == slug)
+                )
                 self.assertEqual(roles_con_tarjeta, pagina["roles"])
 
     def test_los_ids_de_las_tarjetas_no_se_repiten(self):
         self.client.force_login(self.crear("may", "1", rol="MAYORISTA"))
 
-        ids = re.findall(r'<h2 id="(card-[^"]+)"', self.client.get("/usuario/perfil/").content.decode())
+        ids = re.findall(
+            r'<h2 id="(card-[^"]+)"',
+            self.client.get("/usuario/perfil/").content.decode(),
+        )
 
         self.assertGreaterEqual(len(ids), 6)
         self.assertEqual(len(ids), len(set(ids)))
@@ -1346,7 +1355,10 @@ class ImagenDeCabeceraTests(TestCase):
         with patch("usuarios.views.imagen_banner_cuenta", return_value="/media/banner.webp"):
             response = self.client.get("/usuario/perfil/")
 
-        self.assertContains(response, '<img class="account-hero__image" src="/media/banner.webp" alt=""')
+        self.assertContains(
+            response,
+            '<img class="account-hero__image" src="/media/banner.webp" alt=""',
+        )
         self.assertContains(response, "account-hero--con-imagen")
 
     def test_la_url_de_la_imagen_no_puede_inyectar_html(self):

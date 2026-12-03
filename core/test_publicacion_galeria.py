@@ -316,7 +316,9 @@ class UltimaFotografiaTests(_Base):
         self.client.cookies.pop("messages", None)
         with self.captureOnCommitCallbacks(execute=True):
             respuesta = self.client.post(self.url, {"accion": "eliminar", "imagen": imagen_id})
-        return [m.message for m in respuesta.wsgi_request._messages]  # pylint: disable=protected-access
+        return [
+            m.message for m in respuesta.wsgi_request._messages  # pylint: disable=protected-access
+        ]
 
     def test_no_elimina_la_unica_fotografia_de_un_producto_publicado(self):
         unica = galeria.agregar_archivos(self.producto, [foto()])[0]

@@ -3,7 +3,6 @@ from django.urls import path
 
 from usuarios.forms import RateLimitedAuthenticationForm
 
-
 from . import views, vistas_galeria
 
 app_name = "core"

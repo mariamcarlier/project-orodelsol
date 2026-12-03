@@ -1,5 +1,14 @@
 from django.contrib import admin
-from .models import CostoEnvio, Idioma, Impuesto, MetodoPago, Moneda, ParametroGeneral, PoliticaComercial
+
+from .models import (
+    CostoEnvio,
+    Idioma,
+    Impuesto,
+    MetodoPago,
+    Moneda,
+    ParametroGeneral,
+    PoliticaComercial,
+)
 
 
 @admin.register(ParametroGeneral)
