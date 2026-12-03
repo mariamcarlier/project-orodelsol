@@ -4,7 +4,7 @@
 {% block title %}Mis cotizaciones | Oro del Sol{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/mayoristas.css' %}?v=4">
+<link rel="stylesheet" href="{% static 'css/mayoristas.css' %}?v=5">
 {% endblock %}
 
 {% block content %}
@@ -50,8 +50,8 @@
     {% if cotizaciones %}
       <div class="b2b-card">
         <h2 class="b2b-card__title">Historial de solicitudes</h2>
-        <div class="dashboard-table-wrap">
-          <table class="data-table">
+        <div class="dashboard-table-wrap" role="region" aria-label="Historial de cotizaciones" tabindex="0">
+          <table class="data-table b2b-tabla">
             <thead>
               <tr>
                 <th scope="col">Solicitud</th>
@@ -66,20 +66,26 @@
             <tbody>
               {% for cot in cotizaciones %}
                 <tr>
-                  <td>#{{ cot.pk }}</td>
-                  <td>{{ cot.creado_en|date:"d/m/Y H:i" }}</td>
-                  <td><strong>{{ cot.get_estado_display }}</strong></td>
-                  <td>{{ cot.cantidad_total }} u.</td>
-                  <td>COP ${{ cot.total_orientativo|floatformat:0 }}</td>
-                  <td>
+                  <td data-etiqueta="Solicitud"><strong>#{{ cot.pk }}</strong></td>
+                  <td data-etiqueta="Fecha">{{ cot.creado_en|date:"d/m/Y H:i" }}</td>
+                  <td data-etiqueta="Estado">
+                    <span class="b2b-estado b2b-estado--{{ cot.estado|lower }}">
+                      {% if cot.estado == 'PENDIENTE' %}<span aria-hidden="true">◔</span>{% elif cot.estado == 'EN_REVISION' %}<span aria-hidden="true">◎</span>{% elif cot.estado == 'ATENDIDA' %}<span aria-hidden="true">✓</span>{% else %}<span aria-hidden="true">●</span>{% endif %}
+                      {{ cot.get_estado_display }}
+                    </span>
+                  </td>
+                  <td data-etiqueta="Ítems">{{ cot.cantidad_total }} u.</td>
+                  <td data-etiqueta="Total orientativo">COP ${{ cot.total_orientativo|floatformat:0 }}</td>
+                  <td data-etiqueta="Plazo orientativo">
                     {% if cot.plazo %}
                       {{ cot.plazo.desde|date:"d/m/Y" }} – {{ cot.plazo.hasta|date:"d/m/Y" }}
                     {% else %}
                       —
                     {% endif %}
                   </td>
-                  <td>
-                    <a href="{% url 'mayoristas:mi_cotizacion_detalle' cot.pk %}">Ver detalle</a>
+                  <td class="b2b-tabla__accion">
+                    <a class="btn btn--outline-gold b2b-btn-mini"
+                       href="{% url 'mayoristas:mi_cotizacion_detalle' cot.pk %}">Ver detalle</a>
                   </td>
                 </tr>
               {% endfor %}

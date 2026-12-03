@@ -4,7 +4,7 @@
 {% block title %}Cotización #{{ cotizacion.pk }} · Gestión mayorista | Oro del Sol{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/mayoristas.css' %}?v=4">
+<link rel="stylesheet" href="{% static 'css/mayoristas.css' %}?v=5">
 {% endblock %}
 
 {% block content %}
@@ -36,7 +36,12 @@
       </div>
       <div class="b2b-datos__item">
         <dt>Estado</dt>
-        <dd>{{ cotizacion.get_estado_display }}</dd>
+        <dd>
+          <span class="b2b-estado b2b-estado--{{ cotizacion.estado|lower }}">
+            {% if cotizacion.estado == 'PENDIENTE' %}<span aria-hidden="true">◔</span>{% elif cotizacion.estado == 'EN_REVISION' %}<span aria-hidden="true">◎</span>{% elif cotizacion.estado == 'ATENDIDA' %}<span aria-hidden="true">✓</span>{% else %}<span aria-hidden="true">●</span>{% endif %}
+            {{ cotizacion.get_estado_display }}
+          </span>
+        </dd>
       </div>
       <div class="b2b-datos__item">
         <dt>Atendido por</dt>

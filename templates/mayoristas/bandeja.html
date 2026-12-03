@@ -12,7 +12,7 @@
 {% block title %}Solicitudes de mayoristas | Joyas Oro del Sol{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/mayoristas.css' %}?v=4">
+<link rel="stylesheet" href="{% static 'css/mayoristas.css' %}?v=5">
 {% endblock %}
 
 {% block content %}
@@ -34,12 +34,14 @@
     <a class="b2b-filtro{% if not estado_filtro %} b2b-filtro--activo{% endif %}"
        href="{% url 'mayoristas:bandeja' %}{% if busqueda %}?q={{ busqueda|urlencode }}{% endif %}"
        {% if not estado_filtro %}aria-current="page"{% endif %}>
+      <span class="b2b-filtro__dot" aria-hidden="true"></span>
       Todas <span class="b2b-filtro__num">{{ resumen.TODAS }}</span>
     </a>
     {% for codigo, etiqueta in estados %}
       <a class="b2b-filtro b2b-filtro--{{ codigo|lower }}{% if estado_filtro == codigo %} b2b-filtro--activo{% endif %}"
          href="{% url 'mayoristas:bandeja' %}?estado={{ codigo }}{% if busqueda %}&q={{ busqueda|urlencode }}{% endif %}"
          {% if estado_filtro == codigo %}aria-current="page"{% endif %}>
+        <span class="b2b-filtro__dot" aria-hidden="true"></span>
         {{ etiqueta }}
         <span class="b2b-filtro__num">{% if codigo == 'PENDIENTE' %}{{ resumen.PENDIENTE }}{% elif codigo == 'APROBADA' %}{{ resumen.APROBADA }}{% else %}{{ resumen.RECHAZADA }}{% endif %}</span>
       </a>
@@ -53,7 +55,9 @@
     <div class="b2b-buscar__fila">
       <input id="b2b-q" type="search" name="q" value="{{ busqueda }}"
              placeholder="Joyería Aurora, 900123456…" autocomplete="off">
-      <button class="btn btn--primary" type="submit">Buscar</button>
+      <button class="dashboard-button" type="submit">
+        <i class="bx bx-search" aria-hidden="true"></i> Buscar
+      </button>
       {% if busqueda or estado_filtro %}
         <a class="b2b-buscar__limpiar" href="{% url 'mayoristas:bandeja' %}">Limpiar</a>
       {% endif %}

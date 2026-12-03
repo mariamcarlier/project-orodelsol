@@ -960,3 +960,87 @@ body.dashboard-body {
         transform: none;
     }
 }
+
+/* ==========================================================
+   UNIFICACIÓN TIPOGRÁFICA EDITORIAL (ORO DEL SOL)
+   Extiende Cormorant Garamond (títulos) y Questrial (cuerpo)
+   a todos los módulos de `/panel-admin/` para una estética uniforme.
+   ========================================================== */
+
+.sidebar .brand-title {
+    font-family: var(--font-display);
+    font-size: 1.45rem;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+}
+
+.dashboard-section {
+    box-sizing: border-box;
+    max-width: 100%;
+}
+
+.dashboard-header h1,
+.dashboard-section__heading h1 {
+    font-family: var(--font-display);
+    font-size: clamp(1.65rem, 2.8vw, 2.15rem);
+    font-weight: 600;
+    line-height: 1.18;
+    letter-spacing: 0.01em;
+    color: var(--text-dark);
+}
+
+.dashboard-header p,
+.dashboard-section__heading p {
+    font-family: var(--font-body);
+    font-size: 0.94rem;
+    line-height: 1.55;
+    color: var(--text-muted);
+}
+
+.dashboard-section h2,
+.dashboard-dialog__header h2 {
+    font-family: var(--font-display);
+    font-size: clamp(1.25rem, 2.2vw, 1.55rem);
+    font-weight: 600;
+    line-height: 1.25;
+    letter-spacing: 0.01em;
+}
+
+.dashboard-section h3 {
+    font-family: var(--font-display);
+    font-size: 1.12rem;
+    font-weight: 600;
+    line-height: 1.3;
+}
+
+.dashboard-home-card__content strong {
+    font-family: var(--font-display);
+    font-size: 1.18rem;
+    font-weight: 600;
+    line-height: 1.25;
+    color: var(--text-dark);
+}
+
+.dashboard-create summary,
+.dashboard-actions summary {
+    font-family: var(--font-display);
+    font-size: 1.08rem;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+}
+
+.dashboard-section .data-table th {
+    font-family: var(--font-body);
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+}
+
+@media (max-width: 480px) {
+    .dashboard-header h1,
+    .dashboard-section__heading h1 {
+        font-size: 1.5rem;
+    }
+}

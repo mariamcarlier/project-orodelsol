@@ -4,66 +4,76 @@
 {% block title %}Solicitudes de cotización | Oro del Sol{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/mayoristas.css' %}?v=4">
+<link rel="stylesheet" href="{% static 'css/mayoristas.css' %}?v=5">
 {% endblock %}
 
 {% block content %}
-<section class="dashboard-section b2b-page" aria-labelledby="b2b-cot-bandeja-title">
+<section class="dashboard-section b2b-bandeja" aria-labelledby="b2b-cot-bandeja-title">
 
   <header class="b2b-bandeja__head">
     <div>
       <span class="eyebrow">Gestión mayorista · VM-04</span>
-      <h1 id="b2b-cot-bandeja-title" class="heading">Solicitudes de cotización</h1>
+      <h1 id="b2b-cot-bandeja-title" class="heading">Solicitudes de <em>cotización</em></h1>
       <p class="body-text">
         Bandeja comercial para revisar y atender cotizaciones personalizadas enviadas por clientes mayoristas.
       </p>
     </div>
   </header>
 
-  <div class="b2b-resumen">
-    <a class="b2b-resumen__card{% if not estado_filtro %} b2b-resumen__card--activo{% endif %}"
-       href="{% url 'mayoristas:cotizaciones_bandeja' %}{% if busqueda %}?q={{ busqueda|urlencode }}{% endif %}">
+  <nav class="b2b-resumen" aria-label="Filtrar cotizaciones por estado">
+    <a class="b2b-resumen__card b2b-resumen__card--todas{% if not estado_filtro %} b2b-resumen__card--activo{% endif %}"
+       href="{% url 'mayoristas:cotizaciones_bandeja' %}{% if busqueda %}?q={{ busqueda|urlencode }}{% endif %}"
+       {% if not estado_filtro %}aria-current="page"{% endif %}>
       <span class="b2b-resumen__num">{{ resumen.TODOS }}</span>
       <span class="b2b-resumen__label">Todas</span>
     </a>
-    <a class="b2b-resumen__card{% if estado_filtro == 'PENDIENTE' %} b2b-resumen__card--activo{% endif %}"
-       href="{% url 'mayoristas:cotizaciones_bandeja' %}?estado=PENDIENTE{% if busqueda %}&q={{ busqueda|urlencode }}{% endif %}">
+    <a class="b2b-resumen__card b2b-resumen__card--pendiente{% if estado_filtro == 'PENDIENTE' %} b2b-resumen__card--activo{% endif %}"
+       href="{% url 'mayoristas:cotizaciones_bandeja' %}?estado=PENDIENTE{% if busqueda %}&q={{ busqueda|urlencode }}{% endif %}"
+       {% if estado_filtro == 'PENDIENTE' %}aria-current="page"{% endif %}>
       <span class="b2b-resumen__num">{{ resumen.PENDIENTE }}</span>
       <span class="b2b-resumen__label">Pendientes</span>
     </a>
-    <a class="b2b-resumen__card{% if estado_filtro == 'EN_REVISION' %} b2b-resumen__card--activo{% endif %}"
-       href="{% url 'mayoristas:cotizaciones_bandeja' %}?estado=EN_REVISION{% if busqueda %}&q={{ busqueda|urlencode }}{% endif %}">
+    <a class="b2b-resumen__card b2b-resumen__card--en_revision{% if estado_filtro == 'EN_REVISION' %} b2b-resumen__card--activo{% endif %}"
+       href="{% url 'mayoristas:cotizaciones_bandeja' %}?estado=EN_REVISION{% if busqueda %}&q={{ busqueda|urlencode }}{% endif %}"
+       {% if estado_filtro == 'EN_REVISION' %}aria-current="page"{% endif %}>
       <span class="b2b-resumen__num">{{ resumen.EN_REVISION }}</span>
       <span class="b2b-resumen__label">En revisión</span>
     </a>
-    <a class="b2b-resumen__card{% if estado_filtro == 'ATENDIDA' %} b2b-resumen__card--activo{% endif %}"
-       href="{% url 'mayoristas:cotizaciones_bandeja' %}?estado=ATENDIDA{% if busqueda %}&q={{ busqueda|urlencode }}{% endif %}">
+    <a class="b2b-resumen__card b2b-resumen__card--atendida{% if estado_filtro == 'ATENDIDA' %} b2b-resumen__card--activo{% endif %}"
+       href="{% url 'mayoristas:cotizaciones_bandeja' %}?estado=ATENDIDA{% if busqueda %}&q={{ busqueda|urlencode }}{% endif %}"
+       {% if estado_filtro == 'ATENDIDA' %}aria-current="page"{% endif %}>
       <span class="b2b-resumen__num">{{ resumen.ATENDIDA }}</span>
       <span class="b2b-resumen__label">Atendidas</span>
     </a>
-    <a class="b2b-resumen__card{% if estado_filtro == 'CERRADA' %} b2b-resumen__card--activo{% endif %}"
-       href="{% url 'mayoristas:cotizaciones_bandeja' %}?estado=CERRADA{% if busqueda %}&q={{ busqueda|urlencode }}{% endif %}">
+    <a class="b2b-resumen__card b2b-resumen__card--cerrada{% if estado_filtro == 'CERRADA' %} b2b-resumen__card--activo{% endif %}"
+       href="{% url 'mayoristas:cotizaciones_bandeja' %}?estado=CERRADA{% if busqueda %}&q={{ busqueda|urlencode }}{% endif %}"
+       {% if estado_filtro == 'CERRADA' %}aria-current="page"{% endif %}>
       <span class="b2b-resumen__num">{{ resumen.CERRADA }}</span>
       <span class="b2b-resumen__label">Cerradas</span>
     </a>
-  </div>
+  </nav>
 
-  <form method="get" class="dashboard-search" action="{% url 'mayoristas:cotizaciones_bandeja' %}">
+  <form method="get" class="b2b-buscar" action="{% url 'mayoristas:cotizaciones_bandeja' %}" role="search">
     {% if estado_filtro %}
       <input type="hidden" name="estado" value="{{ estado_filtro }}">
     {% endif %}
-    <label for="buscar-cotizacion" class="sr-only">Buscar cotización</label>
-    <input id="buscar-cotizacion" type="search" name="q" value="{{ busqueda }}"
-           placeholder="Buscar por #ID, empresa, NIT o correo…">
-    <button type="submit" class="dashboard-button">Buscar</button>
-    {% if busqueda or estado_filtro %}
-      <a class="dashboard-button dashboard-button--secondary" href="{% url 'mayoristas:cotizaciones_bandeja' %}">Limpiar</a>
-    {% endif %}
+    <label for="buscar-cotizacion">Buscar por #ID, empresa, NIT o correo</label>
+    <div class="b2b-buscar__fila">
+      <input id="buscar-cotizacion" type="search" name="q" value="{{ busqueda }}"
+             placeholder="Ej. #12, Joyería Aurora, 900123456…" autocomplete="off">
+      <button type="submit" class="dashboard-button">
+        <i class="bx bx-search" aria-hidden="true"></i> Buscar
+      </button>
+      {% if busqueda or estado_filtro %}
+        <a class="b2b-buscar__limpiar" href="{% url 'mayoristas:cotizaciones_bandeja' %}">Limpiar</a>
+      {% endif %}
+    </div>
   </form>
 
   {% if cotizaciones %}
-    <div class="dashboard-table-wrap">
-      <table class="data-table">
+    <div class="dashboard-table-wrap" role="region" aria-label="Tabla de solicitudes de cotización" tabindex="0">
+      <table class="data-table b2b-tabla">
+        <caption class="sr-only">Solicitudes de cotización personalizada</caption>
         <thead>
           <tr>
             <th scope="col">#</th>
@@ -79,24 +89,30 @@
         <tbody>
           {% for cot in cotizaciones %}
             <tr>
-              <td>#{{ cot.pk }}</td>
-              <td>
-                <strong>{{ cot.cliente.nombre_comercial }}</strong><br>
-                <small>NIT {{ cot.cliente.nit }}</small>
+              <td data-etiqueta="Solicitud"><strong>#{{ cot.pk }}</strong></td>
+              <td data-etiqueta="Cliente mayorista">
+                <strong>{{ cot.cliente.nombre_comercial }}</strong>
+                <span class="b2b-tabla__sub">NIT {{ cot.cliente.nit }}</span>
               </td>
-              <td>{{ cot.creado_en|date:"d/m/Y H:i" }}</td>
-              <td>{{ cot.get_estado_display }}</td>
-              <td>{{ cot.cantidad_total }} u.</td>
-              <td>COP ${{ cot.total_orientativo|floatformat:0 }}</td>
-              <td>
+              <td data-etiqueta="Fecha">{{ cot.creado_en|date:"d/m/Y H:i" }}</td>
+              <td data-etiqueta="Estado">
+                <span class="b2b-estado b2b-estado--{{ cot.estado|lower }}">
+                  {% if cot.estado == 'PENDIENTE' %}<span aria-hidden="true">◔</span>{% elif cot.estado == 'EN_REVISION' %}<span aria-hidden="true">◎</span>{% elif cot.estado == 'ATENDIDA' %}<span aria-hidden="true">✓</span>{% else %}<span aria-hidden="true">●</span>{% endif %}
+                  {{ cot.get_estado_display }}
+                </span>
+              </td>
+              <td data-etiqueta="Unidades">{{ cot.cantidad_total }} u.</td>
+              <td data-etiqueta="Total orientativo">COP ${{ cot.total_orientativo|floatformat:0 }}</td>
+              <td data-etiqueta="Plazo orientativo">
                 {% if cot.plazo %}
                   {{ cot.plazo.desde|date:"d/m/Y" }} – {{ cot.plazo.hasta|date:"d/m/Y" }}
                 {% else %}
                   —
                 {% endif %}
               </td>
-              <td>
-                <a href="{% url 'mayoristas:cotizacion_detalle' cot.pk %}">Revisar</a>
+              <td class="b2b-tabla__accion">
+                <a class="dashboard-button dashboard-button--secondary b2b-btn-mini"
+                   href="{% url 'mayoristas:cotizacion_detalle' cot.pk %}">Revisar</a>
               </td>
             </tr>
           {% endfor %}
@@ -104,7 +120,7 @@
       </table>
     </div>
   {% else %}
-    <div class="b2b-card">
+    <div class="b2b-card b2b-card--empty">
       <p class="b2b-card__text">No se encontraron solicitudes de cotización con los filtros actuales.</p>
     </div>
   {% endif %}
