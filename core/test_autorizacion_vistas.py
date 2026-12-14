@@ -106,6 +106,7 @@ def _datos_coleccion_validos(nombre="Coleccion Nueva"):
 # PRODUCTOS — LISTAR
 # =====================================================================
 
+
 class ProductoListarAutorizacionTests(TestCase):
     """GET /productos/ — requiere is_staff + core.view_producto."""
 
@@ -159,6 +160,7 @@ class ProductoListarAutorizacionTests(TestCase):
 # =====================================================================
 # PRODUCTOS — CREAR
 # =====================================================================
+
 
 class ProductoCrearAutorizacionTests(TestCase):
     """GET/POST /productos/nuevo/ — requiere is_staff + core.add_producto."""
@@ -234,6 +236,7 @@ class ProductoCrearAutorizacionTests(TestCase):
 # =====================================================================
 # PRODUCTOS — EDITAR
 # =====================================================================
+
 
 class ProductoEditarAutorizacionTests(TestCase):
     """GET/POST /productos/<pk>/editar/ — requiere is_staff + core.change_producto."""
@@ -312,6 +315,7 @@ class ProductoEditarAutorizacionTests(TestCase):
 # =====================================================================
 # PRODUCTOS — ELIMINAR
 # =====================================================================
+
 
 class ProductoEliminarAutorizacionTests(TestCase):
     """POST /productos/<pk>/eliminar/ — requiere is_staff + core.delete_producto."""
@@ -401,6 +405,7 @@ class ProductoEliminarAutorizacionTests(TestCase):
 # COLECCIONES — LISTAR
 # =====================================================================
 
+
 class ColeccionListarAutorizacionTests(TestCase):
     """GET /colecciones/ — requiere is_staff + core.view_coleccion."""
 
@@ -453,6 +458,7 @@ class ColeccionListarAutorizacionTests(TestCase):
 # =====================================================================
 # COLECCIONES — CREAR
 # =====================================================================
+
 
 class ColeccionCrearAutorizacionTests(TestCase):
     """POST /colecciones/nueva/ — requiere is_staff + core.add_coleccion."""
@@ -526,6 +532,7 @@ class ColeccionCrearAutorizacionTests(TestCase):
 # =====================================================================
 # COLECCIONES — EDITAR
 # =====================================================================
+
 
 class ColeccionEditarAutorizacionTests(TestCase):
     """POST /colecciones/<pk>/editar/ — requiere is_staff + core.change_coleccion."""
@@ -607,6 +614,7 @@ class ColeccionEditarAutorizacionTests(TestCase):
 # =====================================================================
 # COLECCIONES — ELIMINAR
 # =====================================================================
+
 
 class ColeccionEliminarAutorizacionTests(TestCase):
     """POST /colecciones/<pk>/eliminar/ — requiere is_staff + core.delete_coleccion."""
@@ -703,6 +711,7 @@ class ColeccionEliminarAutorizacionTests(TestCase):
 # =====================================================================
 # CATÁLOGO PÚBLICO (no debe verse afectado)
 # =====================================================================
+
 
 class CatalogoPublicoTests(TestCase):
     """La página de inicio (/) sigue siendo pública."""

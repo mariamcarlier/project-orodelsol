@@ -10,11 +10,11 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import SetPasswordForm
 from django.contrib.auth.models import Group
 from django.core.exceptions import PermissionDenied
+from django.http import Http404, HttpResponse, HttpResponseNotAllowed
 from django.core.paginator import Paginator
 from django.db.models import Q
 from django.db.models.deletion import ProtectedError
 from django.forms import inlineformset_factory
-from django.http import HttpResponse, HttpResponseNotAllowed
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import NoReverseMatch, reverse
 from django.utils.http import urlencode
@@ -43,9 +43,57 @@ from usuarios.forms import AdministrarUsuarioForm, RegistroUsuarioForm
 from usuarios.models import Usuario
 
 from . import servicio_galeria
-from .models import Coleccion, Material, Producto, Talla, VarianteProducto
+from .models import (
+    ATRIBUTO_PRINCIPAL_PRECARGADA,
+    Categoria,
+    Coleccion,
+    Material,
+    Producto,
+    Talla,
+    VarianteProducto,
+)
 from .portadas import CampoPortada
+from .servicios_dashboard import obtener_estadisticas_dashboard
 from .vistas_galeria import contexto_galeria
+
+
+class CategoriaForm(forms.ModelForm):
+    class Meta:
+        model = Categoria
+        fields = ("nombre", "descripcion", "activa")
+        labels = {
+            "nombre": "Nombre",
+            "descripcion": "Descripción",
+            "activa": "Activa",
+        }
+        help_texts = {
+            "nombre": "Es el nombre que verán tus clientes.",
+            "descripcion": "Breve y clara: ayuda a que encuentren tus productos.",
+            "activa": "Si la desactivas, dejará de mostrarse en la tienda.",
+        }
+        widgets = {
+            "nombre": forms.TextInput(attrs={"class": "form-control"}),
+            "descripcion": forms.Textarea(attrs={"class": "form-control", "rows": 3}),
+            "activa": forms.CheckboxInput(attrs={"class": "form-check-input"}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for nombre in ("nombre", "descripcion"):
+            campo = self[nombre]
+            if campo.help_text:
+                campo.field.widget.attrs["aria-describedby"] = (
+                    f"{campo.auto_id}_helptext"
+                )
+
+        interruptor = self["activa"]
+        interruptor.field.widget.attrs.update(
+            {
+                "role": "switch",
+                "aria-checked": "true" if interruptor.value() else "false",
+                "aria-describedby": f"{interruptor.auto_id}_helptext",
+            }
+        )
 
 
 class GrupoPermisosForm(forms.ModelForm):
@@ -131,12 +179,18 @@ class ProductoForm(forms.ModelForm):
             "piedras": "Piedras disponibles",
         }
         help_texts = {
-            "codigo": "Déjalo vacío para generarlo automáticamente. Una vez creado no se puede cambiar.",
+            "codigo": (
+                "Déjalo vacío para generarlo automáticamente. "
+                "Una vez creado no se puede cambiar."
+            ),
             "es_borrador": "Un borrador no se muestra en la tienda aunque esté activo.",
             "imagen_url": (
                 "Solo se usa mientras el producto no tenga fotografías en su galería."
             ),
-            "piedras": "Solo las marcadas se muestran al cliente. Desmarcar = desactivar para este producto.",
+            "piedras": (
+                "Solo las marcadas se muestran al cliente. "
+                "Desmarcar = desactivar para este producto."
+            ),
         }
         widgets = {
             "codigo": forms.TextInput(attrs={"class": "form-control"}),
@@ -306,6 +360,22 @@ GRUPOS_MENU = dict(GRUPOS_MENU_BASE)
 
 RECURSOS_BASE = (
     {
+        "key": "categorias",
+        "title": "Categorías",
+        "description": "Organiza cómo se agrupan tus productos en la tienda.",
+        "icon": "bx-category",
+        "model": Categoria,
+        "create_form": CategoriaForm,
+        "edit_form": CategoriaForm,
+        "columns": (
+            ("Nombre", "nombre"),
+            ("Descripción", "descripcion"),
+            ("Activa", "activa"),
+        ),
+        "search_fields": ("nombre__icontains", "descripcion__icontains"),
+        "bulk_field": "activa",
+    },
+    {
         "key": "costos_envio",
         "title": "Costos de envío",
         "description": "Configura tarifas y tiempos de entrega por ciudad y departamento.",
@@ -396,8 +466,8 @@ RECURSOS_BASE = (
         "create_form": AdministrarUsuarioCreacionForm,
         "edit_form": AdministrarUsuarioForm,
         "columns": (
-            ("Usuario", "username"),
             ("Nombre", "first_name"),
+            ("Apellido", "last_name"),
             ("Correo", "email"),
             ("Rol", "rol"),
             ("Personal", "is_staff"),
@@ -540,7 +610,7 @@ RECURSOS_BASE = (
             ("Versión", "version_display"),
             ("Archivo", "archivo_enlace"),
             ("Vigente", "activa"),
-            ("Subido por", "subido_por__username"),
+            ("Subido por", "subido_por__email"),
             ("Fecha creación", "creado_en_display"),
         ),
         "search_fields": ("nombre__icontains", "tipo__icontains"),
@@ -553,6 +623,147 @@ RECURSOS_BASE = (
 RECURSOS = [dict(item) for item in RECURSOS_BASE]
 
 TIPOS_RECURSO = ("crud", "vista")
+
+MODULOS_PANEL_VACIOS = {
+    "inventario": "Inventario",
+    "pedidos": "Pedidos",
+    "clientes": "Clientes",
+    "reportes": "Reportes",
+    "panel-administrador": "Panel de administrador",
+}
+
+
+def es_administrador_panel(usuario):
+    return (
+        getattr(usuario, "is_authenticated", False)
+        and getattr(usuario, "is_active", False)
+        and (
+            usuario.is_staff
+            or usuario.groups.filter(name="Administrador").exists()
+        )
+    )
+
+
+def construir_menu_panel(usuario, modulo_activo):
+    def entrada(clave, titulo, url, icono, activo_en=None):
+        return {
+            "key": clave,
+            "title": titulo,
+            "url": url,
+            "icon": icono,
+            "activo": modulo_activo in (activo_en or (clave,)),
+        }
+
+    tienda = [
+        entrada(
+            "dashboard",
+            "Dashboard",
+            reverse("core:admin_dashboard"),
+            "bx-grid-alt",
+        )
+    ]
+
+    if usuario.has_perm("core.view_producto"):
+        tienda.append(
+            entrada(
+                "productos",
+                "Productos",
+                reverse("core:admin_section", kwargs={"seccion": "productos"}),
+                "bx-package",
+            )
+        )
+    if es_administrador_panel(usuario) or usuario.has_perm("core.view_categoria"):
+        tienda.append(
+            entrada(
+                "categorias",
+                "Categorías",
+                reverse("core:admin_section", kwargs={"seccion": "categorias"}),
+                "bx-category",
+            )
+        )
+    if usuario.has_perm("core.view_coleccion"):
+        tienda.append(
+            entrada(
+                "colecciones",
+                "Colecciones",
+                reverse("core:admin_section", kwargs={"seccion": "colecciones"}),
+                "bx-collection",
+            )
+        )
+    if es_administrador_panel(usuario):
+        for clave, titulo, icono in (
+            ("inventario", "Inventario", "bx-box"),
+            ("pedidos", "Pedidos", "bx-receipt"),
+            ("clientes", "Clientes", "bx-user"),
+            ("reportes", "Reportes", "bx-bar-chart-alt-2"),
+        ):
+            tienda.append(
+                entrada(
+                    clave,
+                    titulo,
+                    reverse("core:admin_modulo", kwargs={"seccion": clave}),
+                    icono,
+                )
+            )
+
+    administracion = []
+    if es_administrador_panel(usuario):
+        administracion.append(
+            entrada(
+                "panel-administrador",
+                "Panel de administrador",
+                reverse(
+                    "core:admin_modulo",
+                    kwargs={"seccion": "panel-administrador"},
+                ),
+                "bx-shield",
+            )
+        )
+        if usuario.has_perm("usuarios.view_usuario"):
+            administracion.append(
+                entrada(
+                    "usuarios",
+                    "Usuarios y roles",
+                    reverse("core:admin_section", kwargs={"seccion": "usuarios"}),
+                    "bx-group",
+                )
+            )
+        recursos_configuracion = [
+            recurso
+            for recurso in RECURSOS
+            if recurso.get("grupo") == "configuracion"
+        ]
+        recursos_configuracion_visibles = [
+            recurso
+            for recurso in recursos_configuracion
+            if permiso_lectura(recurso) and usuario.has_perm(permiso_lectura(recurso))
+        ]
+        if recursos_configuracion_visibles:
+            secciones_configuracion = tuple(
+                recurso["key"] for recurso in recursos_configuracion
+            )
+            administracion.append(
+                entrada(
+                    "configuracion",
+                    "Configuración",
+                    url_recurso(recursos_configuracion_visibles[0]),
+                    "bx-cog",
+                    activo_en=("configuracion", *secciones_configuracion),
+                )
+            )
+
+    recursos = recursos_visibles(usuario)
+    grupos_extra = [
+        grupo
+        for grupo in construir_menu(recursos, modulo_activo)["grupos"]
+        if grupo["key"] != "configuracion"
+    ]
+
+    return {
+        "tienda": tienda,
+        "administracion": administracion,
+        "grupos": grupos_extra,
+    }
 
 
 def permiso(modelo, accion):
@@ -703,8 +914,16 @@ def recursos_visibles(usuario):
 
 
 def tiene_acceso_panel(usuario):
-    """True si `usuario` está autenticado, activo y tiene al menos un recurso visible."""
-    return bool(recursos_visibles(usuario))
+    """True si `usuario` está autenticado, activo y tiene al menos un recurso visible
+    o pertenece al grupo «Administrador».
+    """
+    if not getattr(usuario, "is_authenticated", False) or not getattr(
+        usuario, "is_active", False
+    ):
+        return False
+    return bool(recursos_visibles(usuario)) or usuario.groups.filter(
+        name="Administrador"
+    ).exists()
 
 
 def acceso_panel_requerido(vista):
@@ -822,6 +1041,12 @@ def preparar_formulario(formulario, usuario):
     puede_asignar_grupos = usuario.has_perm("auth.view_group") and usuario.has_perm(
         "auth.change_group"
     )
+    if isinstance(formulario, CategoriaForm) and formulario.is_bound:
+        for nombre in ("nombre", "descripcion", "activa"):
+            campo = formulario[nombre]
+            if campo.errors:
+                campo.field.widget.attrs["aria-invalid"] = "true"
+
     if "groups" in formulario.fields and not puede_asignar_grupos:
         formulario.fields.pop("groups")
 
@@ -846,7 +1071,7 @@ PARAMETRO_GALERIA = "galeria"
 def direccion_de_galeria(request, producto):
     """Dirección de esta misma página del panel con la ficha del producto abierta."""
     parametros = {}
-    for nombre in ("q", "page"):
+    for nombre in ("q", "coleccion", "estado", "page"):
         valor = request.GET.get(nombre, "").strip()
         if valor:
             parametros[nombre] = valor
@@ -863,9 +1088,16 @@ def adjuntar_galerias(request, filas):
     abierta = request.GET.get(PARAMETRO_GALERIA)
     for fila in filas:
         producto = fila["objeto"]
+        imagenes = galerias[producto.pk]
+        setattr(
+            producto,
+            ATRIBUTO_PRINCIPAL_PRECARGADA,
+            [imagen for imagen in imagenes if imagen.es_principal],
+        )
+        fila["imagen_url"] = producto.imagen_catalogo
         fila["galeria"] = contexto_galeria(
             producto,
-            galerias[producto.pk],
+            imagenes,
             siguiente=direccion_de_galeria(request, producto),
         )
         fila["abrir_galeria"] = abierta == str(producto.pk)
@@ -882,8 +1114,46 @@ def crear_contexto(request, clave, formularios=None, formulario_abierto=None):
     if not request.user.has_perm(permiso(modelo, "view")):
         raise PermissionDenied
 
+    puede_cambiar = request.user.has_perm(permiso(modelo, "change"))
     query = request.GET.get("q", "").strip()
+    colecciones = []
+    coleccion_seleccionada = None
+    estado_seleccionado = ""
     registros = modelo.objects.all().order_by("pk")
+    if modelo is Categoria:
+        estado_parametro = request.GET.get("estado", "").strip()
+        if estado_parametro in {"activa", "inactiva"}:
+            estado_seleccionado = estado_parametro
+        if estado_seleccionado == "activa":
+            registros = registros.filter(activa=True)
+        elif estado_seleccionado == "inactiva":
+            registros = registros.filter(activa=False)
+    if modelo is Producto:
+        colecciones = list(
+            Coleccion.objects.only("pk", "nombre").order_by("nombre")
+        )
+        coleccion_ids = {coleccion.pk for coleccion in colecciones}
+        coleccion_parametro = request.GET.get("coleccion", "").strip()
+        if coleccion_parametro.isdecimal():
+            coleccion_id = int(coleccion_parametro)
+            if coleccion_id in coleccion_ids:
+                coleccion_seleccionada = coleccion_id
+
+        estado_parametro = request.GET.get("estado", "").strip()
+        if estado_parametro in {"activo", "borrador", "inactivo"}:
+            estado_seleccionado = estado_parametro
+
+        registros = Producto.objects.select_related("coleccion").order_by("pk")
+        if not puede_cambiar:
+            registros = registros.con_fotografia_principal()
+        if coleccion_seleccionada is not None:
+            registros = registros.filter(coleccion_id=coleccion_seleccionada)
+        if estado_seleccionado == "activo":
+            registros = registros.filter(activo=True, es_borrador=False)
+        elif estado_seleccionado == "borrador":
+            registros = registros.filter(es_borrador=True)
+        elif estado_seleccionado == "inactivo":
+            registros = registros.filter(activo=False, es_borrador=False)
     if modelo is Group:
         registros = registros.prefetch_related("permissions")
     if configuracion.get("singleton"):
@@ -896,7 +1166,14 @@ def crear_contexto(request, clave, formularios=None, formulario_abierto=None):
 
     paginador = Paginator(registros, 25)
     pagina = paginador.get_page(request.GET.get("page"))
-    puede_cambiar = request.user.has_perm(permiso(modelo, "change"))
+    parametros_paginacion = {"q": query}
+    if coleccion_seleccionada is not None:
+        parametros_paginacion["coleccion"] = coleccion_seleccionada
+    if estado_seleccionado:
+        parametros_paginacion["estado"] = estado_seleccionado
+    paginacion_query = urlencode(
+        {nombre: valor for nombre, valor in parametros_paginacion.items() if valor}
+    )
     filas = []
     for objeto in pagina.object_list:
         fila = {
@@ -930,6 +1207,8 @@ def crear_contexto(request, clave, formularios=None, formulario_abierto=None):
             == (clave, "edit", str(objeto.pk))
             and (clave, "password", str(objeto.pk)) in formularios,
         }
+        if modelo is Producto and not puede_cambiar:
+            fila["imagen_url"] = objeto.imagen_catalogo
         if modelo is Usuario and puede_cambiar:
             fila["formulario_contrasena"] = preparar_formulario(
                 fila["formulario_contrasena"]
@@ -959,6 +1238,17 @@ def crear_contexto(request, clave, formularios=None, formulario_abierto=None):
         "columnas": [nombre for nombre, _ in configuracion["columns"]],
         "pagina": pagina,
         "busqueda": query,
+        "colecciones": colecciones,
+        "coleccion_seleccionada": coleccion_seleccionada,
+        "estado_seleccionado": estado_seleccionado,
+        "paginacion_query": paginacion_query,
+        "inicio_pagina": pagina.start_index(),
+        "fin_pagina": pagina.end_index(),
+        "paginas": paginador.get_elided_page_range(
+            pagina.number,
+            on_each_side=1,
+            on_ends=1,
+        ),
         "crear_formulario": crear_formulario,
         "puede_cambiar": puede_cambiar,
         "puede_borrar": configuracion.get("deletable", True)
@@ -966,7 +1256,7 @@ def crear_contexto(request, clave, formularios=None, formulario_abierto=None):
         "bulk_field": configuracion.get("bulk_field") if puede_cambiar else None,
         "abrir_crear": formulario_abierto == (clave, "create", ""),
     }
-    
+
     if modelo is Producto and puede_cambiar:
         for fila in filas:
             formset_key = (clave, "formset", str(fila["objeto"].pk))
@@ -974,17 +1264,27 @@ def crear_contexto(request, clave, formularios=None, formulario_abierto=None):
                 fila["variante_formset"] = formularios[formset_key]
             else:
                 fila["variante_formset"] = VarianteFormSet(
-                    instance=fila["objeto"], 
-                    prefix=f"variantes-{fila['objeto'].pk}"
+                    instance=fila["objeto"],
+                    prefix=f"variantes-{fila['objeto'].pk}",
                 )
         adjuntar_galerias(request, filas)
 
     return {
-        "recursos": menu, 
+        "recursos": menu,
         "recurso": recurso,
         "menu_lateral": construir_menu(menu, clave),
+        "menu_panel": construir_menu_panel(request.user, clave),
         "migas": construir_migas(clave),
+        "modulo_activo": clave,
     }
+
+
+def _redirigir_al_modulo(request):
+    destino = request.path
+    query = request.GET.urlencode()
+    if query:
+        destino = f"{destino}?{query}"
+    return redirect(f"{destino}#registros")
 
 
 def procesar_accion(request, clave, configuracion):
@@ -1022,7 +1322,7 @@ def procesar_accion(request, clave, configuracion):
         if formulario.is_valid():
             formulario.save()
             messages.success(request, "La contraseña se actualizó correctamente.")
-            return redirect(f"{request.path}#registros")
+            return _redirigir_al_modulo(request)
         formularios[(clave, "password", str(objeto.pk))] = formulario
         formulario_abierto = (clave, "edit", str(objeto.pk))
     elif accion == "bulk":
@@ -1033,13 +1333,13 @@ def procesar_accion(request, clave, configuracion):
             raise PermissionDenied("Este módulo no permite cambios masivos.")
         if estado not in {"0", "1"}:
             messages.warning(request, "Selecciona si deseas activar o desactivar.")
-            return redirect(f"{request.path}#registros")
+            return _redirigir_al_modulo(request)
         if not ids:
             messages.warning(request, "Selecciona al menos un registro para cambiar su estado.")
-            return redirect(f"{request.path}#registros")
+            return _redirigir_al_modulo(request)
         if not request.user.has_perm(permiso(modelo, "change")):
             raise PermissionDenied
-        
+
         objetivos = modelo.objects.filter(pk__in=ids)
         omitidos = 0
         cambios = {campo: estado == "1"}
@@ -1061,13 +1361,19 @@ def procesar_accion(request, clave, configuracion):
                 f"{omitidos} producto(s) no se activaron porque les falta "
                 "nombre, código, imagen o un precio mayor a cero.",
             )
-        return redirect(f"{request.path}#registros")
+        return _redirigir_al_modulo(request)
     elif accion == "delete":
         if not configuracion.get("deletable", True):
             raise PermissionDenied("Este registro no se puede eliminar.")
         if not request.user.has_perm(permiso(modelo, "delete")):
             raise PermissionDenied
         objeto = get_object_or_404(modelo, pk=request.POST.get("registro"))
+        if modelo is Categoria and objeto.productos.exists():
+            messages.error(
+                request,
+                "No se puede eliminar una categoría que tiene productos.",
+            )
+            return _redirigir_al_modulo(request)
         try:
             objeto.delete()
         except ProtectedError:
@@ -1077,7 +1383,7 @@ def procesar_accion(request, clave, configuracion):
             )
         else:
             messages.success(request, "Registro eliminado.")
-        return redirect(f"{request.path}#registros")
+        return _redirigir_al_modulo(request)
     else:
         raise PermissionDenied("La acción solicitada no está disponible.")
 
@@ -1114,7 +1420,7 @@ def procesar_accion(request, clave, configuracion):
                 variante_formset.save()
 
             messages.success(request, "Los cambios se guardaron correctamente.")
-            return redirect(f"{request.path}#registros")
+            return _redirigir_al_modulo(request)
 
         registro = str(objeto.pk) if objeto else ""
         formularios[(clave, accion, registro)] = formulario
@@ -1130,10 +1436,18 @@ def admin_dashboard(request):
     if request.method != "GET":
         return HttpResponseNotAllowed(["GET"])
 
+    recursos = recursos_visibles(request.user)
     return render(
         request,
         "admin_custom/index.html",
-        contexto_panel(request),
+        {
+            "recursos": recursos,
+            "menu_lateral": construir_menu(recursos),
+            "menu_panel": construir_menu_panel(request.user, "dashboard"),
+            "modulo_activo": "dashboard",
+            "estadisticas": obtener_estadisticas_dashboard(),
+            "migas": construir_migas(),
+        },
     )
 
 
@@ -1179,4 +1493,23 @@ def admin_section(request, seccion):
         request,
         "admin_custom/section.html",
         contexto,
+    )
+
+
+@acceso_panel_requerido
+def admin_module_placeholder(request, seccion):
+    if request.method != "GET":
+        return HttpResponseNotAllowed(["GET"])
+    titulo = MODULOS_PANEL_VACIOS.get(seccion)
+    if titulo is None:
+        raise Http404
+    return render(
+        request,
+        "admin_custom/modulo_vacio.html",
+        {
+            "titulo": titulo,
+            "menu_panel": construir_menu_panel(request.user, seccion),
+            "modulo_activo": seccion,
+            "migas": construir_migas(),
+        },
     )

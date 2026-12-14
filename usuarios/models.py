@@ -7,7 +7,6 @@ from django.db.models.functions import Lower
 from django.utils.text import slugify
 
 
-
 # Create your models here.
 class Usuario(AbstractUser):
     email = models.EmailField(
@@ -40,7 +39,7 @@ class Usuario(AbstractUser):
         ('RC', 'Registro Civil'),
         ('NU', 'Otro')
     )
-    
+
     first_name = models.CharField(max_length=50, blank=True, verbose_name="Nombre")
     last_name = models.CharField(max_length=50, blank=True, verbose_name="Apellido")
     tipo_documento = models.CharField(
@@ -63,7 +62,12 @@ class Usuario(AbstractUser):
         verbose_name="Fecha de Nacimiento",
     )
     telefono = models.CharField(max_length=15, blank=True, verbose_name="Teléfono")
-    foto = models.ImageField(upload_to="perfiles/", blank=True, null=True, verbose_name="Foto de perfil")
+    foto = models.ImageField(
+        upload_to="perfiles/",
+        blank=True,
+        null=True,
+        verbose_name="Foto de perfil",
+    )
     REQUIRED_FIELDS = [  # noqa: RUF012
         "email",
         "first_name",

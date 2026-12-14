@@ -27,6 +27,9 @@ const DOM = {
   searchInput:     document.getElementById('siteSearchInput'),
   searchStatus:    document.getElementById('searchStatus'),
   searchViewResults: document.getElementById('searchViewResults'),
+  productsFilterBar: document.getElementById('productsFilterBar'),
+  productsFilterStatus: document.getElementById('productsFilterStatus'),
+  clearProductFilters: document.getElementById('clearProductFilters'),
   favoritesToggle: document.getElementById('favoritesToggle'),
   cartToggle:      document.getElementById('cartToggle'),
   cartDialog:      document.getElementById('cartDialog'),
@@ -40,6 +43,11 @@ const DOM = {
 const STORE_KEYS = {
   favorites: 'orodelsol:favorites',
   cart: 'orodelsol:cart',
+};
+
+const SEARCH_ALIASES = {
+  quince: ['quince', 'xv'],
+  xv: ['xv', 'quince'],
 };
 
 const currencyFormatter = new Intl.NumberFormat('es-CO', {
@@ -103,29 +111,38 @@ function showStoreNotice(message) {
   }, 3500);
 }
 
-/* ─── Umbrales de scroll ─── */
+/* ─── Umbrales de scroll con histéresis ─── */
 const SCROLL = {
-  COMPACT:  80,   /* header se compacta */
-  HIDE_NAV: 120,  /* barra de categorías se oculta */
+  COMPACT_ENTER: 96, /* activa estado compacto al bajar */
+  COMPACT_EXIT:  32, /* desactiva estado compacto al volver arriba */
 };
+let headerCompact = false;
+let headerScrollRafId = null;
 
 
 /* ════════════════════════════════════════════════════════
    1. HEADER SCROLL
-   Compacta el header y oculta la barra de categorías
+   Compacta visualmente el header sin alterar la altura del flujo
    ════════════════════════════════════════════════════════ */
 function handleHeaderScroll() {
+  if (!DOM.siteHeader) return;
   const scrollY = window.scrollY;
 
-  /* Header compacto */
-  if (DOM.siteHeader) {
-    DOM.siteHeader.classList.toggle('is-compact', scrollY > SCROLL.COMPACT);
+  if (!headerCompact && scrollY > SCROLL.COMPACT_ENTER) {
+    headerCompact = true;
+    DOM.siteHeader.classList.add('is-compact');
+  } else if (headerCompact && scrollY < SCROLL.COMPACT_EXIT) {
+    headerCompact = false;
+    DOM.siteHeader.classList.remove('is-compact');
   }
+}
 
-  /* Barra de categorías oculta */
-  if (DOM.categoryBar) {
-    DOM.categoryBar.classList.toggle('is-hidden', scrollY > SCROLL.HIDE_NAV);
-  }
+function scheduleHeaderScroll() {
+  if (headerScrollRafId !== null) return;
+  headerScrollRafId = window.requestAnimationFrame(() => {
+    headerScrollRafId = null;
+    handleHeaderScroll();
+  });
 }
 
 
@@ -224,28 +241,59 @@ function initImageFallbacks() {
   });
 }
 
+function matchesProductQuery(normalizedCardText, normalizedQuery) {
+  if (!normalizedQuery) return true;
+  const aliases = SEARCH_ALIASES[normalizedQuery];
+  if (aliases) {
+    return aliases.some((term) => normalizedCardText.includes(term));
+  }
+  return normalizedCardText.includes(normalizedQuery);
+}
+
 function updateProductFilters() {
   let visibleCount = 0;
   DOM.productCards.forEach((card) => {
-    const matchesQuery = !productQuery || normalizeSearchText(card.textContent).includes(productQuery);
+    const matchesQuery = matchesProductQuery(normalizeSearchText(card.textContent), productQuery);
     const matchesFavorites = !showingFavorites || favoriteIds.has(card.dataset.productId);
     card.hidden = !(matchesQuery && matchesFavorites);
     if (!card.hidden) visibleCount += 1;
   });
 
+  let statusText = '';
+  if (showingFavorites && favoriteIds.size === 0) {
+    statusText = 'Aún no tienes productos favoritos. Marca una joya con el corazón para guardarla.';
+  } else if (productQuery || showingFavorites) {
+    statusText = `${visibleCount} ${visibleCount === 1 ? 'producto encontrado' : 'productos encontrados'}.`;
+  }
+
   if (DOM.searchDialog) DOM.searchDialog.classList.toggle('has-query', Boolean(productQuery));
   if (DOM.searchStatus) {
-    if (showingFavorites && favoriteIds.size === 0) {
-      DOM.searchStatus.textContent = 'Aún no tienes productos favoritos. Marca una joya con el corazón para guardarla.';
-    } else if (productQuery || showingFavorites) {
-      DOM.searchStatus.textContent = `${visibleCount} ${visibleCount === 1 ? 'producto encontrado' : 'productos encontrados'}.`;
-    } else {
-      DOM.searchStatus.textContent = '';
-    }
+    DOM.searchStatus.textContent = statusText;
     DOM.searchStatus.hidden =
       (!productQuery && !showingFavorites) || (Boolean(productQuery) && DOM.productCards.length === 0);
   }
+  if (DOM.productsFilterStatus) {
+    DOM.productsFilterStatus.textContent = statusText;
+  }
+  if (DOM.productsFilterBar) {
+    DOM.productsFilterBar.hidden = !(productQuery || showingFavorites);
+  }
   if (DOM.searchViewResults) DOM.searchViewResults.hidden = !productQuery;
+}
+
+function clearAllProductFilters() {
+  productQuery = '';
+  showingFavorites = false;
+  if (DOM.searchInput) DOM.searchInput.value = '';
+  DOM.favoritesToggle?.classList.remove('is-active');
+  DOM.favoritesToggle?.setAttribute('aria-pressed', 'false');
+
+  if (document.getElementById('productos') && !document.body.classList.contains('catalog-body')) {
+    const cleanUrl = window.location.hash ? `${window.location.pathname}${window.location.hash}` : window.location.pathname;
+    window.history.replaceState(null, '', cleanUrl);
+  }
+
+  updateProductFilters();
 }
 
 function normalizeSearchText(value) {
@@ -411,11 +459,12 @@ function initSearchDialog() {
   });
 
   const params = new URLSearchParams(window.location.search);
+  const isCatalogPage = document.body.classList.contains('catalog-body');
   const initialQuery = params.get('q');
-  if (initialQuery) {
+  if (initialQuery && !isCatalogPage) {
     setProductQuery(initialQuery);
   }
-  if (initialQuery || params.get('openSearch') === '1') {
+  if (params.get('openSearch') === '1') {
     openSearchDialog();
   }
 }
@@ -425,6 +474,7 @@ function initStoreControls() {
   renderCart();
   updateProductFilters();
   initSearchDialog();
+  DOM.clearProductFilters?.addEventListener('click', clearAllProductFilters);
 
   if (DOM.favoritesToggle) {
     DOM.favoritesToggle.addEventListener('click', () => {
@@ -605,7 +655,7 @@ function initPasswordVisibility() {
    ════════════════════════════════════════════════════════ */
 function initEvents() {
   /* Scroll */
-  window.addEventListener('scroll', handleHeaderScroll, { passive: true });
+  window.addEventListener('scroll', scheduleHeaderScroll, { passive: true });
 
   /* Sidebar */
   if (DOM.menuToggle)   DOM.menuToggle.addEventListener('click', openSidebar);

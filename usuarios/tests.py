@@ -2,20 +2,16 @@ from datetime import date
 import re
 from unittest.mock import patch
 
-from django.contrib.auth import get_user_model
-from django.core import mail
-from django.core.cache import cache
-from django.db import IntegrityError, transaction
-from django.test import Client, TestCase
-from django.urls import reverse
 from allauth.socialaccount.models import SocialApp
-from django.contrib.auth import get_user_model
 from django.conf import settings
+from django.contrib.auth import get_user_model
 from django.contrib.sites.models import Site
 from django.core import mail
 from django.core.cache import cache
+from django.db import IntegrityError, transaction
 from django.test import Client, RequestFactory, TestCase, override_settings
 from django.urls import reverse
+
 from .adapters import UsuarioAccountAdapter
 from .models import Usuario
 
@@ -63,6 +59,7 @@ class ConsultarPerfilTests(TestCase):
         self.assertContains(response, "Cliente")
         self.assertNotContains(response, self.otro_usuario.email)
         self.assertNotContains(response, self.otro_usuario.documento)
+        self.assertNotContains(response, "Nombre de usuario")
         self.assertNotContains(response, 'name="first_name"', html=False)
         self.assertContains(response, 'action="/logout/"', html=False)
         self.assertContains(response, 'href="/usuario/perfil/editar/"', html=False)
@@ -579,7 +576,6 @@ class ConsultarPerfilTests(TestCase):
         response = self.client.post(
             "/usuario/registrar/",
             {
-                "username": "nuevo",
                 "email": "nuevo@example.com",
                 "first_name": "Nuevo",
                 "last_name": "Usuario",
@@ -594,7 +590,8 @@ class ConsultarPerfilTests(TestCase):
         )
 
         self.assertRedirects(response, "/usuario/registrar/")
-        nuevo_usuario = get_user_model().objects.get(username="nuevo")
+        nuevo_usuario = get_user_model().objects.get(email="nuevo@example.com")
+        self.assertTrue(nuevo_usuario.username)
         self.assertEqual(nuevo_usuario.telefono, "3005556677")
         self.assertTrue(nuevo_usuario.check_password("StrongPass123!"))
 
@@ -660,6 +657,144 @@ class ConsultarPerfilTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Este enlace ya se utilizó o venció")
         self.assertNotContains(response, "Guardar nueva contraseña")
+
+    def test_recuperacion_envia_asunto_y_version_html_escapada(self):
+        self.usuario.first_name = '<script>alert(1)</script>'
+        self.usuario.save(update_fields=["first_name"])
+
+        response = self.client.post(
+            "/accounts/password_reset/",
+            {"email": self.usuario.email},
+        )
+
+        self.assertRedirects(response, "/accounts/password_reset/done/")
+        self.assertEqual(len(mail.outbox), 1)
+        correo = mail.outbox[0]
+        self.assertEqual(
+            correo.subject,
+            "Restablece tu contraseña — Joyas Oro del Sol",
+        )
+        self.assertEqual(len(correo.alternatives), 1)
+        html, mimetype = correo.alternatives[0]
+        self.assertEqual(mimetype, "text/html")
+        self.assertIn("Restablecer contraseña", html)
+        self.assertIn('href="http://testserver/accounts/reset/', html)
+        self.assertNotIn("<script>alert(1)</script>", html)
+        self.assertIn("&lt;script&gt;alert(1)&lt;/script&gt;", html)
+
+    def test_usuario_creado_con_google_puede_establecer_contrasena_por_correo(self):
+        from allauth.socialaccount.models import SocialAccount
+
+        usuario_google = get_user_model().objects.create_user(
+            username="companero-google",
+            email="companero.google@example.com",
+            password=None,
+            first_name="Laura",
+            last_name="Gómez",
+            tipo_documento="CC",
+            documento="1020304050",
+            fecha_nacimiento=date(1998, 5, 10),
+            telefono="3112223344",
+        )
+        self.assertFalse(usuario_google.has_usable_password())
+        SocialAccount.objects.create(
+            user=usuario_google,
+            provider="google",
+            uid="google-uid-12345",
+        )
+
+        response = self.client.post(
+            "/accounts/password_reset/",
+            {"email": "COMPANERO.GOOGLE@example.com"},
+        )
+
+        self.assertRedirects(response, "/accounts/password_reset/done/")
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, [usuario_google.email])
+
+        reset_url = re.search(r"http://testserver(\S+)", mail.outbox[0].body)
+        self.assertIsNotNone(reset_url)
+
+        confirm_response = self.client.get(reset_url.group(1))
+        self.assertEqual(confirm_response.status_code, 302)
+        set_password_url = confirm_response["Location"]
+
+        save_response = self.client.post(
+            set_password_url,
+            {
+                "new_password1": "ClaveNuevaGoogle123!",
+                "new_password2": "ClaveNuevaGoogle123!",
+            },
+        )
+        self.assertRedirects(save_response, "/accounts/reset/done/")
+
+        usuario_google.refresh_from_db()
+        self.assertTrue(usuario_google.has_usable_password())
+        self.assertTrue(usuario_google.check_password("ClaveNuevaGoogle123!"))
+
+        login_response = self.client.post(
+            "/accounts/login/",
+            {
+                "email": usuario_google.email,
+                "password": "ClaveNuevaGoogle123!",
+            },
+        )
+        self.assertRedirects(
+            login_response,
+            "/usuario/perfil/",
+            fetch_redirect_response=False,
+        )
+
+    def test_usuario_sin_contrasena_ni_cuenta_social_no_recibe_restablecimiento(self):
+        usuario_bloqueado = get_user_model().objects.create_user(
+            username="sin-clave",
+            email="sin.clave@example.com",
+            password=None,
+            first_name="Sin",
+            last_name="Clave",
+            tipo_documento="CC",
+            documento="5040302010",
+            fecha_nacimiento=date(1992, 3, 15),
+            telefono="3123334455",
+        )
+        self.assertFalse(usuario_bloqueado.has_usable_password())
+
+        response = self.client.post(
+            "/accounts/password_reset/",
+            {"email": usuario_bloqueado.email},
+        )
+
+        self.assertRedirects(response, "/accounts/password_reset/done/")
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_usuario_google_inactivo_no_recibe_restablecimiento(self):
+        from allauth.socialaccount.models import SocialAccount
+
+        usuario_inactivo = get_user_model().objects.create_user(
+            username="google-inactivo",
+            email="inactivo.google@example.com",
+            password=None,
+            is_active=False,
+            first_name="Inactivo",
+            last_name="Google",
+            tipo_documento="CC",
+            documento="6050403020",
+            fecha_nacimiento=date(1994, 7, 22),
+            telefono="3134445566",
+        )
+        SocialAccount.objects.create(
+            user=usuario_inactivo,
+            provider="google",
+            uid="google-uid-inactivo",
+        )
+
+        response = self.client.post(
+            "/accounts/password_reset/",
+            {"email": usuario_inactivo.email},
+        )
+
+        self.assertRedirects(response, "/accounts/password_reset/done/")
+        self.assertEqual(len(mail.outbox), 0)
 
     def test_recuperacion_no_revela_si_el_correo_existe(self):
         known_response = self.client.post(
@@ -917,7 +1052,11 @@ class CabeceraDeCuentaTests(TestCase):
         self.usuario.save()
         response = self.pagina()
         self.assertNotContains(response, "<b>Eva</b>")
-        self.assertContains(response, "Te damos la bienvenida, <em>&lt;b&gt;Eva&lt;/b&gt;</em>", html=False)
+        self.assertContains(
+            response,
+            "Te damos la bienvenida, <em>&lt;b&gt;Eva&lt;/b&gt;</em>",
+            html=False,
+        )
 
     def test_sin_imagen_solo_se_ve_el_degradado(self):
         response = self.pagina()
@@ -1084,7 +1223,11 @@ class RolEfectivoYSaludoTests(TestCase):
         self.assertEqual(usuario.tipo_cuenta, "Administrador")
 
     def test_roles_normales(self):
-        for rol, etiqueta in (("CLIENTE", "Cliente"), ("MAYORISTA", "Mayorista"), ("ADMIN", "Administrador")):
+        for rol, etiqueta in (
+            ("CLIENTE", "Cliente"),
+            ("MAYORISTA", "Mayorista"),
+            ("ADMIN", "Administrador"),
+        ):
             with self.subTest(rol=rol):
                 usuario = self.usuario(rol=rol)
 
@@ -1127,13 +1270,18 @@ class TarjetasYSeccionesTests(TestCase):
 
         for slug, pagina in PAGINAS.items():
             with self.subTest(pagina=slug):
-                roles_con_tarjeta = set().union(*(t["roles"] for t in TARJETAS if t["slug"] == slug))
+                roles_con_tarjeta = set().union(
+                    *(t["roles"] for t in TARJETAS if t["slug"] == slug)
+                )
                 self.assertEqual(roles_con_tarjeta, pagina["roles"])
 
     def test_los_ids_de_las_tarjetas_no_se_repiten(self):
         self.client.force_login(self.crear("may", "1", rol="MAYORISTA"))
 
-        ids = re.findall(r'<h2 id="(card-[^"]+)"', self.client.get("/usuario/perfil/").content.decode())
+        ids = re.findall(
+            r'<h2 id="(card-[^"]+)"',
+            self.client.get("/usuario/perfil/").content.decode(),
+        )
 
         self.assertGreaterEqual(len(ids), 6)
         self.assertEqual(len(ids), len(set(ids)))
@@ -1229,7 +1377,10 @@ class ImagenDeCabeceraTests(TestCase):
         with patch("usuarios.views.imagen_banner_cuenta", return_value="/media/banner.webp"):
             response = self.client.get("/usuario/perfil/")
 
-        self.assertContains(response, '<img class="account-hero__image" src="/media/banner.webp" alt=""')
+        self.assertContains(
+            response,
+            '<img class="account-hero__image" src="/media/banner.webp" alt=""',
+        )
         self.assertContains(response, "account-hero--con-imagen")
 
     def test_la_url_de_la_imagen_no_puede_inyectar_html(self):

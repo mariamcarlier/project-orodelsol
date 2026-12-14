@@ -14,7 +14,13 @@ from django.views.decorators.http import require_http_methods, require_POST
 from django.views.generic import CreateView, DeleteView, ListView, UpdateView
 
 from . import servicio_galeria
-from .dashboard import ColeccionForm, ProductoForm, admin_dashboard, admin_section
+from .dashboard import (
+    ColeccionForm,
+    ProductoForm,
+    admin_dashboard,
+    admin_module_placeholder,
+    admin_section,
+)
 from .models import Coleccion, Piedra, Producto
 from .vistas_galeria import contexto_galeria
 
@@ -25,6 +31,7 @@ from .vistas_galeria import contexto_galeria
 # Exige is_staff=True (como @staff_member_required) más el permiso Django
 # específico de cada vista. Es la misma política que usa el dashboard.
 # ---------------------------------------------------------------------------
+
 
 class StaffPermissionMixin(PermissionRequiredMixin):
     """Exige is_staff y el permiso Django indicado en cada vista."""
@@ -42,6 +49,7 @@ class StaffPermissionMixin(PermissionRequiredMixin):
 # ---------------------------------------------------------------------------
 # Catálogo público (sin restricción de acceso)
 # ---------------------------------------------------------------------------
+
 
 def inicio(request):
     colecciones = Coleccion.objects.filter(activa=True).annotate(
@@ -63,16 +71,21 @@ def inicio(request):
     )
 
 
-
 def catalogo(request):
     busqueda = request.GET.get("q", "").strip()
-    productos = Producto.objects.publicos().select_related("coleccion")
+    productos = (
+        Producto.objects.publicos()
+        .select_related("coleccion")
+        .prefetch_related("piedras")
+        .con_fotografia_principal()
+    )
     if busqueda:
         productos = productos.filter(
             Q(nombre__icontains=busqueda)
             | Q(detalle__icontains=busqueda)
             | Q(descripcion__icontains=busqueda)
             | Q(coleccion__nombre__icontains=busqueda)
+            | Q(categoria__nombre__icontains=busqueda)
         )
 
     pagina = Paginator(productos, 12).get_page(request.GET.get("page"))
@@ -94,10 +107,14 @@ def producto_piedra_disponible(request, pk, ref):
     confirma la regla de negocio antes de que el JS lo escriba: el producto
     debe ser público y la piedra debe estar asignada al producto.
     """
-    producto = get_object_or_404(Producto, pk=pk)
+    producto = get_object_or_404(
+        Producto.objects.select_related("coleccion"),
+        pk=pk,
+    )
     piedra = Piedra.objects.filter(ref__iexact=ref).first()
     disponible = bool(
         producto.es_publico
+        and producto.coleccion.activa
         and piedra
         and producto.piedras.filter(pk=piedra.pk).exists()
     )
@@ -116,8 +133,8 @@ def producto_piedra_disponible(request, pk, ref):
 # Productos — vistas de función protegidas con is_staff + has_perm
 # ---------------------------------------------------------------------------
 
-@staff_member_required
 
+@staff_member_required
 def producto_listar(request):
     if not request.user.has_perm("core.view_producto"):
         raise PermissionDenied
@@ -177,6 +194,7 @@ def producto_eliminar(request, pk):
 # ---------------------------------------------------------------------------
 # Colecciones — CBV protegidas con StaffPermissionMixin
 # ---------------------------------------------------------------------------
+
 
 class ColeccionListView(StaffPermissionMixin, ListView):
     http_method_names = ["get", "head", "options"]

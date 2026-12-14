@@ -1,0 +1,210 @@
+{% if recurso.puede_cambiar %}
+    <button type="button"
+            class="{% if compacto %}pl-icon-btn{% else %}dashboard-button dashboard-button--secondary{% endif %}{% if recurso.key == 'categorias' %} categories-action categories-action--edit{% endif %}"
+            data-dashboard-dialog-open="{{ recurso.key }}-edit-{{ fila.objeto.pk }}"
+            aria-haspopup="dialog"
+            aria-label="Editar {{ fila.objeto }}"
+            title="Editar">
+        {% if compacto %}
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <path d="M12 20h9"></path>
+                <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"></path>
+            </svg>
+        {% else %}
+            Editar
+        {% endif %}
+    </button>
+    <dialog class="dashboard-dialog{% if recurso.key == 'categorias' %} categories-dialog categories-dialog--form categories-dialog--edit{% endif %}"
+            id="{{ recurso.key }}-edit-{{ fila.objeto.pk }}"
+            aria-labelledby="{{ recurso.key }}-edit-title-{{ fila.objeto.pk }}"
+            {% if fila.abrir_edicion %}data-dashboard-dialog-autoshow{% endif %}>
+        <header class="dashboard-dialog__header">
+            <div{% if recurso.key == 'categorias' %} class="categories-dialog__title"{% endif %}>
+                {% if recurso.key == 'categorias' %}
+                    <span class="categories-dialog__icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="5" y="10" width="14" height="11" rx="2"></rect>
+                            <path d="M8 10V7a4 4 0 1 1 8 0v3"></path>
+                            <circle cx="12" cy="15.5" r="1"></circle>
+                        </svg>
+                    </span>
+                {% endif %}
+                <h2 id="{{ recurso.key }}-edit-title-{{ fila.objeto.pk }}">{% if recurso.key == 'categorias' %}Editar categoría{% else %}Editar {{ fila.objeto }}{% endif %}</h2>
+                <p>{% if recurso.key == 'categorias' %}Completa los datos y guarda los cambios.{% else %}Actualiza la información y guarda los cambios.{% endif %}</p>
+            </div>
+            <form method="dialog">
+                <button type="submit" class="dashboard-dialog__close" aria-label="Cerrar">×</button>
+            </form>
+        </header>
+        {% if fila.galeria %}
+            {# La galería tiene sus propios formularios: va fuera del formulario de edición. #}
+            <details class="dashboard-galeria" {% if fila.abrir_galeria %}open{% endif %}>
+                <summary>Fotografías ({{ fila.galeria.total }} de {{ fila.galeria.maximo }})</summary>
+                {% include "core/productos/_galeria.html" with galeria=fila.galeria %}
+            </details>
+        {% endif %}
+        <form method="post" enctype="multipart/form-data" class="dashboard-form{% if recurso.key == 'grupos' %} dashboard-form--groups{% elif recurso.key == 'productos' %} dashboard-form--products{% elif recurso.key == 'categorias' %} categories-form{% endif %}">
+            {% csrf_token %}
+            <input type="hidden" name="recurso" value="{{ recurso.key }}">
+            <input type="hidden" name="accion" value="edit">
+            <input type="hidden" name="registro" value="{{ fila.objeto.pk }}">
+
+            {% if recurso.key == 'categorias' %}
+                <div class="dashboard-field categories-edit-field{% if fila.formulario.nombre.errors %} is-invalid{% endif %}">
+                    {% include "admin_custom/_resource_product_field.html" with field=fila.formulario.nombre %}
+                    <span class="categories-character-count"
+                          data-character-counter
+                          id="{{ fila.formulario.nombre.auto_id }}_counter"
+                          data-field-id="{{ fila.formulario.nombre.id_for_label }}"
+                          data-limit="{{ fila.formulario.nombre.field.max_length }}"
+                          aria-live="polite">{{ fila.formulario.nombre.value|length }} / {{ fila.formulario.nombre.field.max_length }}</span>
+                </div>
+                <div class="dashboard-field categories-edit-field{% if fila.formulario.descripcion.errors %} is-invalid{% endif %}">
+                    {% include "admin_custom/_resource_product_field.html" with field=fila.formulario.descripcion %}
+                    <span class="categories-character-count categories-character-count--unlimited"
+                          data-character-counter
+                          id="{{ fila.formulario.descripcion.auto_id }}_counter"
+                          data-field-id="{{ fila.formulario.descripcion.id_for_label }}"
+                          aria-live="polite">{{ fila.formulario.descripcion.value|length }} caracteres</span>
+                </div>
+                <div class="dashboard-field">
+                    <label class="dashboard-toggle categories-status-toggle" for="{{ fila.formulario.activa.id_for_label }}">
+                        {{ fila.formulario.activa }}
+                        <span class="dashboard-toggle__ui" aria-hidden="true"></span>
+                        <span class="dashboard-toggle__copy">
+                            <span class="dashboard-toggle__label">{{ fila.formulario.activa.label }}</span>
+                            <small id="{{ fila.formulario.activa.auto_id }}_helptext">{{ fila.formulario.activa.help_text|striptags }}</small>
+                        </span>
+                        <span class="categories-visibility-badge{% if not fila.objeto.activa %} is-hidden{% endif %}"
+                              data-category-visibility
+                              data-active-label="Visible en la tienda"
+                              data-inactive-label="Oculta en la tienda">
+                            {% if fila.objeto.activa %}Visible en la tienda{% else %}Oculta en la tienda{% endif %}
+                        </span>
+                    </label>
+                    {% for error in fila.formulario.activa.errors %}<span id="{{ fila.formulario.activa.auto_id }}_error" class="dashboard-error" role="alert">{{ error }}</span>{% endfor %}
+                </div>
+            {% elif recurso.key == 'productos' %}
+                <div class="dashboard-form-products__layout">
+                    <div class="dashboard-form-products__main">
+                        <section class="dashboard-form-card">
+                            <div class="dashboard-form-card__header"><span>Ficha de producto</span><h2>Información básica</h2></div>
+                            <div class="dashboard-form-card__body dashboard-form-card__body--two">
+                                {% if fila.formulario.nombre %}<div class="dashboard-field">{% include "admin_custom/_resource_product_field.html" with field=fila.formulario.nombre %}</div>{% endif %}
+                                {% if fila.formulario.coleccion %}<div class="dashboard-field">{% include "admin_custom/_resource_product_field.html" with field=fila.formulario.coleccion %}</div>{% endif %}
+                                {% if fila.formulario.codigo %}<div class="dashboard-field">{% include "admin_custom/_resource_product_field.html" with field=fila.formulario.codigo %}</div>{% endif %}
+                                {% if fila.formulario.detalle %}<div class="dashboard-field">{% include "admin_custom/_resource_product_field.html" with field=fila.formulario.detalle %}</div>{% endif %}
+                                {% if fila.formulario.descripcion %}<div class="dashboard-field dashboard-field--wide">{% include "admin_custom/_resource_product_field.html" with field=fila.formulario.descripcion %}</div>{% endif %}
+                            </div>
+                        </section>
+                    </div>
+                    <aside class="dashboard-form-products__sidebar">
+                        <section class="dashboard-form-card">
+                            <div class="dashboard-form-card__header"><span>Publicación</span><h2>Precio y estado</h2></div>
+                            <div class="dashboard-form-card__body">
+                                {% if fila.formulario.precio %}<div class="dashboard-field">{% include "admin_custom/_resource_product_field.html" with field=fila.formulario.precio %}</div>{% endif %}
+                                {% if fila.formulario.destacado %}<div class="dashboard-field">{% include "admin_custom/_resource_product_field.html" with field=fila.formulario.destacado toggle=True %}</div>{% endif %}
+                                {% if fila.formulario.activo %}<div class="dashboard-field">{% include "admin_custom/_resource_product_field.html" with field=fila.formulario.activo toggle=True %}</div>{% endif %}
+                                {% if fila.formulario.es_borrador %}<div class="dashboard-field">{% include "admin_custom/_resource_product_field.html" with field=fila.formulario.es_borrador toggle=True %}</div>{% endif %}
+                                {% if fila.formulario.imagen_url %}<div class="dashboard-field">{% include "admin_custom/_resource_product_field.html" with field=fila.formulario.imagen_url %}</div>{% endif %}
+                            </div>
+                        </section>
+                    </aside>
+                </div>
+
+                <section class="dashboard-form-card dashboard-edit-options">
+                    <div class="dashboard-form-card__header"><span>Configuración</span><h2>Opciones disponibles</h2></div>
+                    <div class="dashboard-form-card__body dashboard-form-card__body--two">
+                        {% if fila.formulario.tallas %}<div class="dashboard-field dashboard-field--choices">{% include "admin_custom/_resource_product_field.html" with field=fila.formulario.tallas %}</div>{% endif %}
+                        {% if fila.formulario.materiales %}<div class="dashboard-field dashboard-field--choices">{% include "admin_custom/_resource_product_field.html" with field=fila.formulario.materiales %}</div>{% endif %}
+                        {% if fila.formulario.personalizable %}<div class="dashboard-field">{% include "admin_custom/_resource_product_field.html" with field=fila.formulario.personalizable toggle=True %}</div>{% endif %}
+                        {% if fila.formulario.piedras %}<div class="dashboard-field dashboard-field--choices">{% include "admin_custom/_resource_product_field.html" with field=fila.formulario.piedras %}</div>{% endif %}
+                    </div>
+                </section>
+            {% else %}
+            {% for field in fila.formulario %}
+                <div class="dashboard-field{% if field.name == 'permissions' and recurso.key == 'grupos' %} dashboard-field--permissions{% elif field.name == 'groups' %} dashboard-field--groups{% endif %}">
+                    <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                    {{ field }}
+                    {% if field.help_text %}<small id="{{ field.auto_id }}_helptext">{{ field.help_text }}</small>{% endif %}
+                    {% for error in field.errors %}
+                        <span class="dashboard-error">{{ error }}</span>
+                    {% endfor %}
+                </div>
+            {% endfor %}
+            {% endif %}
+
+            {% for error in fila.formulario.non_field_errors %}
+                <span class="dashboard-error">{{ error }}</span>
+            {% endfor %}
+
+            {% if fila.variante_formset %}
+                <section class="dashboard-form-card dashboard-edit-variants">
+                    <div class="dashboard-form-card__header dashboard-edit-variants__header">
+                        <div><span>Inventario</span><h2>Variantes del producto</h2></div>
+                        <button type="button" class="dashboard-edit-variants__add" data-edit-variant-add aria-label="Agregar variante">+ Agregar variante</button>
+                    </div>
+                    {{ fila.variante_formset.management_form }}
+
+                    <div class="dashboard-edit-variants__table">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Talla</th>
+                                <th>Material</th>
+                                <th>SKU</th>
+                                <th>Peso (g)</th>
+                                <th>Precio Adic.</th>
+                                <th>Stock</th>
+                                <th>Activa</th>
+                                <th>Eliminar</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for form_variante in fila.variante_formset %}
+                                <tr>
+                                    {{ form_variante.id }}
+                                    <td>{{ form_variante.talla }}</td>
+                                    <td>{{ form_variante.material }}</td>
+                                    <td>{{ form_variante.sku }}</td>
+                                    <td>{{ form_variante.peso_gramos }}</td>
+                                    <td>{{ form_variante.precio_adicional }}</td>
+                                    <td>{{ form_variante.stock }}</td>
+                                    <td>{{ form_variante.activa }}</td>
+                                    <td>
+                                        {% if form_variante.instance.pk %}
+                                            {{ form_variante.DELETE }}
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                                {% if form_variante.errors %}
+                                    <tr>
+                                        <td colspan="8">
+                                            <span class="dashboard-error">{{ form_variante.errors }}</span>
+                                        </td>
+                                    </tr>
+                                {% endif %}
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                </section>
+            {% endif %}
+
+            {% if recurso.key == 'categorias' %}
+                <footer class="categories-form__footer">
+                    <button type="button" class="categories-button categories-button--secondary" data-dashboard-dialog-close>Cancelar</button>
+                    <button type="submit" class="categories-button categories-button--primary">Guardar cambios</button>
+                </footer>
+            {% else %}
+                <div class="dashboard-edit-product__footer">
+                    <span>* Campos obligatorios</span>
+                    <div class="dashboard-edit-product__actions">
+                        <button type="button" class="dashboard-button dashboard-button--secondary" data-dashboard-dialog-close>Cerrar</button>
+                        <button type="submit" class="dashboard-button">Guardar cambios</button>
+                    </div>
+                </div>
+            {% endif %}
+        </form>
+    </dialog>
+{% endif %}

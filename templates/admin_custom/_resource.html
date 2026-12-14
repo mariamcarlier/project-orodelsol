@@ -1,12 +1,143 @@
-<section class="dashboard-section" id="registros">
-    <header class="dashboard-section__heading{% if recurso.key == 'grupos' %} dashboard-section__heading--groups{% elif recurso.key == 'usuarios' %} dashboard-section__heading--users{% endif %}">
+<section class="dashboard-section{% if recurso.key == 'productos' %} pl-page{% endif %}" id="registros">
+    <header class="dashboard-section__heading{% if recurso.key == 'grupos' %} dashboard-section__heading--groups{% elif recurso.key == 'usuarios' %} dashboard-section__heading--users{% elif recurso.key == 'categorias' %} dashboard-section__heading--categories{% endif %}">
+        {% if recurso.key == 'categorias' %}
+        <div class="categories-page-heading">
+            <div>
+                <p class="categories-page-heading__eyebrow">Catálogo</p>
+                <h1>Lista de categorías</h1>
+            </div>
+            <nav class="categories-page-heading__filters" aria-label="Filtrar categorías por estado">
+                <a class="categories-filter{% if not recurso.estado_seleccionado %} is-active{% endif %}"
+                   href="{{ request.path }}">Todas</a>
+                <a class="categories-filter{% if recurso.estado_seleccionado == 'activa' %} is-active{% endif %}"
+                   href="{{ request.path }}?estado=activa">Activas</a>
+                <a class="categories-filter{% if recurso.estado_seleccionado == 'inactiva' %} is-active{% endif %}"
+                   href="{{ request.path }}?estado=inactiva">Inactivas</a>
+                {% if recurso.crear_formulario %}
+                    <button type="button" class="categories-new-button"
+                            data-dashboard-dialog-open="categoria-create-modal">
+                        + Nueva categoría
+                    </button>
+                {% endif %}
+            </nav>
+        </div>
+        {% else %}
         <div>
             <h1>{{ recurso.title }}</h1>
             <p>{{ recurso.pagina.paginator.count }} registros</p>
         </div>
+        {% endif %}
         {% if recurso.crear_formulario %}
-            <details class="dashboard-create{% if recurso.key == 'grupos' %} dashboard-create--groups{% elif recurso.key == 'usuarios' %} dashboard-create--users{% endif %}" {% if recurso.abrir_crear %}open{% endif %}>
-                <summary>Crear nuevo</summary>
+            {% if recurso.key == 'categorias' %}
+                <dialog class="dashboard-dialog categories-dialog categories-dialog--form"
+                        id="categoria-create-modal"
+                        aria-labelledby="categoria-create-title"
+                        {% if recurso.abrir_crear %}data-dashboard-dialog-autoshow{% endif %}>
+                    <header class="categories-dialog__header">
+                        <div>
+                            <h2 id="categoria-create-title">Nueva categoría</h2>
+                            <p>Completa los datos y guarda los cambios.</p>
+                        </div>
+                        <form method="dialog">
+                            <button type="submit" class="dashboard-dialog__close" aria-label="Cerrar">×</button>
+                        </form>
+                    </header>
+                    <form method="post" class="categories-form">
+                        {% csrf_token %}
+                        <input type="hidden" name="recurso" value="categorias">
+                        <input type="hidden" name="accion" value="create">
+                        <div class="dashboard-field">
+                            {% include "admin_custom/_resource_product_field.html" with field=recurso.crear_formulario.nombre %}
+                        </div>
+                        <div class="dashboard-field">
+                            {% include "admin_custom/_resource_product_field.html" with field=recurso.crear_formulario.descripcion %}
+                        </div>
+                        <div class="dashboard-field">
+                            {% include "admin_custom/_resource_product_field.html" with field=recurso.crear_formulario.activa toggle=True %}
+                        </div>
+                        {% for error in recurso.crear_formulario.non_field_errors %}
+                            <span class="dashboard-error">{{ error }}</span>
+                        {% endfor %}
+                        <footer class="categories-form__footer">
+                            <button type="button" class="categories-button categories-button--secondary" data-dashboard-dialog-close>Cancelar</button>
+                            <button type="submit" class="categories-button categories-button--primary">Guardar categoría</button>
+                        </footer>
+                    </form>
+                </dialog>
+            {% else %}
+            <details class="dashboard-create{% if recurso.key == 'grupos' %} dashboard-create--groups{% elif recurso.key == 'usuarios' %} dashboard-create--users{% elif recurso.key == 'productos' %} dashboard-create--products{% endif %}" {% if recurso.abrir_crear %}open{% endif %}>
+                <summary>{% if recurso.key == 'categorias' %}+ Nueva categoría{% else %}Crear nuevo{% endif %}</summary>
+                {% if recurso.key == 'productos' %}
+                <form method="post" enctype="multipart/form-data" class="dashboard-form dashboard-form--products">
+                    {% csrf_token %}
+                    <input type="hidden" name="recurso" value="{{ recurso.key }}">
+                    <input type="hidden" name="accion" value="create">
+                    <p class="dashboard-create__intro">Las fotografías se añaden después de guardar: abre «Editar» en el producto y despliega «Fotografías».</p>
+
+                    <div class="dashboard-form-products__layout">
+                        <div class="dashboard-form-products__main">
+                            <section class="dashboard-form-card">
+                                <div class="dashboard-form-card__header">
+                                    <span>Ficha de producto</span>
+                                    <h2>Información básica</h2>
+                                </div>
+                                <div class="dashboard-form-card__body dashboard-form-card__body--two">
+                                    {% if recurso.crear_formulario.nombre %}
+                                        <div class="dashboard-field">{% include "admin_custom/_resource_product_field.html" with field=recurso.crear_formulario.nombre %}</div>
+                                    {% endif %}
+                                    {% if recurso.crear_formulario.coleccion %}
+                                        <div class="dashboard-field">{% include "admin_custom/_resource_product_field.html" with field=recurso.crear_formulario.coleccion %}</div>
+                                    {% endif %}
+                                    {% if recurso.crear_formulario.codigo %}
+                                        <div class="dashboard-field">{% include "admin_custom/_resource_product_field.html" with field=recurso.crear_formulario.codigo %}</div>
+                                    {% endif %}
+                                    {% if recurso.crear_formulario.detalle %}
+                                        <div class="dashboard-field">{% include "admin_custom/_resource_product_field.html" with field=recurso.crear_formulario.detalle %}</div>
+                                    {% endif %}
+                                    {% if recurso.crear_formulario.descripcion %}
+                                        <div class="dashboard-field dashboard-field--wide">{% include "admin_custom/_resource_product_field.html" with field=recurso.crear_formulario.descripcion %}</div>
+                                    {% endif %}
+                                </div>
+                            </section>
+
+                            <section class="dashboard-form-card">
+                                <div class="dashboard-form-card__header">
+                                    <span>Variantes</span>
+                                    <h2>Opciones disponibles</h2>
+                                </div>
+                                <div class="dashboard-form-card__body dashboard-form-card__body--two">
+                                    {% if recurso.crear_formulario.tallas %}<div class="dashboard-field dashboard-field--choices">{% include "admin_custom/_resource_product_field.html" with field=recurso.crear_formulario.tallas %}</div>{% endif %}
+                                    {% if recurso.crear_formulario.materiales %}<div class="dashboard-field dashboard-field--choices">{% include "admin_custom/_resource_product_field.html" with field=recurso.crear_formulario.materiales %}</div>{% endif %}
+                                    {% if recurso.crear_formulario.personalizable %}<div class="dashboard-field">{% include "admin_custom/_resource_product_field.html" with field=recurso.crear_formulario.personalizable toggle=True %}</div>{% endif %}
+                                    {% if recurso.crear_formulario.piedras %}<div class="dashboard-field dashboard-field--choices">{% include "admin_custom/_resource_product_field.html" with field=recurso.crear_formulario.piedras %}</div>{% endif %}
+                                </div>
+                            </section>
+                        </div>
+
+                        <aside class="dashboard-form-products__sidebar">
+                            <section class="dashboard-form-card">
+                                <div class="dashboard-form-card__header">
+                                    <span>Publicación</span>
+                                    <h2>Precio y estado</h2>
+                                </div>
+                                <div class="dashboard-form-card__body">
+                                    {% if recurso.crear_formulario.precio %}<div class="dashboard-field">{% include "admin_custom/_resource_product_field.html" with field=recurso.crear_formulario.precio %}</div>{% endif %}
+                                    {% if recurso.crear_formulario.destacado %}<div class="dashboard-field">{% include "admin_custom/_resource_product_field.html" with field=recurso.crear_formulario.destacado toggle=True %}</div>{% endif %}
+                                    {% if recurso.crear_formulario.activo %}<div class="dashboard-field">{% include "admin_custom/_resource_product_field.html" with field=recurso.crear_formulario.activo toggle=True %}</div>{% endif %}
+                                    {% if recurso.crear_formulario.es_borrador %}<div class="dashboard-field">{% include "admin_custom/_resource_product_field.html" with field=recurso.crear_formulario.es_borrador toggle=True %}</div>{% endif %}
+                                    {% if recurso.crear_formulario.imagen_url %}<div class="dashboard-field">{% include "admin_custom/_resource_product_field.html" with field=recurso.crear_formulario.imagen_url %}</div>{% endif %}
+                                </div>
+                            </section>
+                        </aside>
+                    </div>
+
+                    {% for error in recurso.crear_formulario.non_field_errors %}<span class="dashboard-error">{{ error }}</span>{% endfor %}
+                    <div class="dashboard-form-products__footer">
+                        <span>* Campos obligatorios</span>
+                        <button type="submit" class="dashboard-button">Guardar producto</button>
+                    </div>
+                </form>
+                {% else %}
                 <form method="post" enctype="multipart/form-data" class="dashboard-form{% if recurso.key == 'grupos' %} dashboard-form--groups{% endif %}">
                     {% csrf_token %}
                     <input type="hidden" name="recurso" value="{{ recurso.key }}">
@@ -14,8 +145,6 @@
                     
                     {% if recurso.key == 'usuarios' %}
                         <p class="dashboard-create__intro">Completa los datos de la cuenta y selecciona el rol adecuado.</p>
-                    {% elif recurso.key == 'productos' %}
-                        <p class="dashboard-create__intro">Las fotografías se añaden después de guardar: abre «Editar» en el producto y despliega «Fotografías».</p>
                     {% endif %}
                     
                     {% for field in recurso.crear_formulario %}
@@ -41,10 +170,17 @@
                     
                     <button type="submit" class="dashboard-button">{% if recurso.key == 'usuarios' %}Crear usuario{% else %}Guardar{% endif %}</button>
                 </form>
+                {% endif %}
             </details>
+            {% endif %}
         {% endif %}
     </header>
 
+    {% if recurso.key == 'productos' %}
+        {% include "admin_custom/_productos_lista.html" %}
+    {% elif recurso.key == 'categorias' %}
+        {% include "admin_custom/_categorias_lista.html" %}
+    {% else %}
     <form method="get" action="{{ request.path }}" class="dashboard-search">
         <label for="search-{{ recurso.key }}">Buscar en {{ recurso.title|lower }}</label>
         <input id="search-{{ recurso.key }}" name="q" value="{{ recurso.busqueda }}" type="search">
@@ -88,131 +224,7 @@
                         {% for celda in fila.celdas %}<td>{{ celda }}</td>{% endfor %}
                         {% if recurso.puede_cambiar or recurso.puede_borrar %}
                             <td class="dashboard-actions">
-                                {% if recurso.puede_cambiar %}
-                                    <button type="button" class="dashboard-button dashboard-button--secondary"
-                                            data-dashboard-dialog-open="{{ recurso.key }}-edit-{{ fila.objeto.pk }}"
-                                            aria-haspopup="dialog">
-                                        Editar
-                                    </button>
-                                    <dialog class="dashboard-dialog"
-                                            id="{{ recurso.key }}-edit-{{ fila.objeto.pk }}"
-                                            aria-labelledby="{{ recurso.key }}-edit-title-{{ fila.objeto.pk }}"
-                                            {% if fila.abrir_edicion %}data-dashboard-dialog-autoshow{% endif %}>
-                                        <header class="dashboard-dialog__header">
-                                            <div>
-                                                <h2 id="{{ recurso.key }}-edit-title-{{ fila.objeto.pk }}">Editar {{ fila.objeto }}</h2>
-                                                <p>Actualiza la información y guarda los cambios.</p>
-                                            </div>
-                                            <form method="dialog">
-                                                <button type="submit" class="dashboard-dialog__close" aria-label="Cerrar">×</button>
-                                            </form>
-                                        </header>
-                                        {% if fila.galeria %}
-                                            {# La galería tiene sus propios formularios: va fuera del formulario de edición. #}
-                                            <details class="dashboard-galeria" {% if fila.abrir_galeria %}open{% endif %}>
-                                                <summary>Fotografías ({{ fila.galeria.total }} de {{ fila.galeria.maximo }})</summary>
-                                                {% include "core/productos/_galeria.html" with galeria=fila.galeria %}
-                                            </details>
-                                        {% endif %}
-                                        <form method="post" enctype="multipart/form-data" class="dashboard-form{% if recurso.key == 'grupos' %} dashboard-form--groups{% endif %}">
-                                            {% csrf_token %}
-                                            <input type="hidden" name="recurso" value="{{ recurso.key }}">
-                                            <input type="hidden" name="accion" value="edit">
-                                            <input type="hidden" name="registro" value="{{ fila.objeto.pk }}">
-                                            
-                                            {% for field in fila.formulario %}
-                                                <div class="dashboard-field{% if field.name == 'permissions' and recurso.key == 'grupos' %} dashboard-field--permissions{% elif field.name == 'groups' %} dashboard-field--groups{% endif %}">
-                                                    <label for="{{ field.id_for_label }}">{{ field.label }}</label>
-                                                    {{ field }}
-                                                    {% if field.help_text %}<small id="{{ field.auto_id }}_helptext">{{ field.help_text }}</small>{% endif %}
-                                                    {% for error in field.errors %}
-                                                        <span class="dashboard-error">{{ error }}</span>
-                                                    {% endfor %}
-                                                </div>
-                                            {% endfor %}
-                                            
-                                            {% for error in fila.formulario.non_field_errors %}
-                                                <span class="dashboard-error">{{ error }}</span>
-                                            {% endfor %}
-                                            
-                                            {% if fila.variante_formset %}
-                                                <hr style="margin: 20px 0; border-top: 1px solid #ddd;">
-                                                <h3 style="font-size: 1.1rem; margin-bottom: 10px;">Variantes del Producto</h3>
-                                                {{ fila.variante_formset.management_form }}
-                                                
-                                                <div style="overflow-x: auto;">
-                                                    <table class="data-table" style="font-size: 0.85rem; width: 100%;">
-                                                        <thead>
-                                                            <tr>
-                                                                <th>Talla</th>
-                                                                <th>Material</th>
-                                                                <th>SKU</th>
-                                                                <th>Peso (g)</th>
-                                                                <th>Precio Adic.</th>
-                                                                <th>Stock</th>
-                                                                <th>Activa</th>
-                                                                <th>Eliminar</th>
-                                                            </tr>
-                                                        </thead>
-                                                        <tbody>
-                                                            {% for form_variante in fila.variante_formset %}
-                                                                <tr>
-                                                                    {{ form_variante.id }}
-                                                                    <td>{{ form_variante.talla }}</td>
-                                                                    <td>{{ form_variante.material }}</td>
-                                                                    <td>{{ form_variante.sku }}</td>
-                                                                    <td>{{ form_variante.peso_gramos }}</td>
-                                                                    <td>{{ form_variante.precio_adicional }}</td>
-                                                                    <td>{{ form_variante.stock }}</td>
-                                                                    <td>{{ form_variante.activa }}</td>
-                                                                    <td>
-                                                                        {% if form_variante.instance.pk %}
-                                                                            {{ form_variante.DELETE }}
-                                                                        {% endif %}
-                                                                    </td>
-                                                                </tr>
-                                                                {% if form_variante.errors %}
-                                                                    <tr>
-                                                                        <td colspan="8">
-                                                                            <span class="dashboard-error">{{ form_variante.errors }}</span>
-                                                                        </td>
-                                                                    </tr>
-                                                                {% endif %}
-                                                            {% endfor %}
-                                                        </tbody>
-                                                    </table>
-                                                </div>
-                                            {% endif %}
-                                            
-                                            <button type="submit" class="dashboard-button">Guardar cambios</button>
-                                        </form>
-
-                                        {% if fila.formulario_contrasena %}
-                                            <details class="dashboard-password" {% if fila.abrir_contrasena %}open{% endif %}>
-                                                <summary>Cambiar contraseña</summary>
-                                                <form method="post" class="dashboard-form">
-                                                    {% csrf_token %}
-                                                    <input type="hidden" name="recurso" value="{{ recurso.key }}">
-                                                    <input type="hidden" name="accion" value="password">
-                                                    <input type="hidden" name="registro" value="{{ fila.objeto.pk }}">
-                                                    {% for field in fila.formulario_contrasena %}
-                                                        <div class="dashboard-field">
-                                                            <label for="{{ field.id_for_label }}">{{ field.label }}</label>
-                                                            {{ field }}
-                                                            {% for error in field.errors %}
-                                                                <span class="dashboard-error">{{ error }}</span>
-                                                            {% endfor %}
-                                                        </div>
-                                                    {% endfor %}
-                                                    {% for error in fila.formulario_contrasena.non_field_errors %}
-                                                        <span class="dashboard-error">{{ error }}</span>
-                                                    {% endfor %}
-                                                    <button type="submit" class="dashboard-button">Actualizar contraseña</button>
-                                                </form>
-                                            </details>
-                                        {% endif %}
-                                    </dialog>
-                                {% endif %}
+                                {% include "admin_custom/_resource_edit_action.html" %}
                                 {% if recurso.puede_borrar %}
                                     <form method="post" class="dashboard-delete"
                                           onsubmit="return confirm('¿Seguro que quieres borrar este registro?');">
@@ -243,5 +255,6 @@
                 <a href="?q={{ recurso.busqueda|urlencode }}&page={{ recurso.pagina.next_page_number }}#registros">Siguiente</a>
             {% endif %}
         </nav>
+    {% endif %}
     {% endif %}
 </section>

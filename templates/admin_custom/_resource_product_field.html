@@ -1,0 +1,17 @@
+{% if toggle %}
+    <label class="dashboard-toggle" for="{{ field.id_for_label }}">
+        {{ field }}
+        <span class="dashboard-toggle__ui" aria-hidden="true"></span>
+        <span class="dashboard-toggle__copy">
+            <span class="dashboard-toggle__label">{{ field.label }}</span>
+            <small>{{ field.help_text|default:"Activa esta opción para mostrarla en el catálogo."|striptags }}</small>
+        </span>
+    </label>
+{% else %}
+    <label for="{{ field.id_for_label }}">
+        {{ field.label }}{% if field.field.required %}<span class="dashboard-required" aria-label="obligatorio">*</span>{% endif %}
+    </label>
+    {{ field }}
+    {% if field.help_text %}    <small id="{{ field.auto_id }}_helptext">{{ field.help_text|striptags }}</small>{% endif %}
+{% endif %}
+{% for error in field.errors %}<span id="{{ field.auto_id }}_error" class="dashboard-error" role="alert">{{ error }}</span>{% endfor %}

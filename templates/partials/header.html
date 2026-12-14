@@ -45,7 +45,7 @@
         <span class="sidebar__label">Mi cuenta</span>
         {% if request.user.is_authenticated %}
           <p class="sidebar__user">
-            Hola, <strong>{{ request.user.first_name|default:request.user.username }}</strong>
+            Hola, <strong>{{ request.user.first_name|default:request.user.email|default:request.user.username }}</strong>
           </p>
           <a class="sidebar__link" href="{% url 'usuarios:perfil' %}">Mi perfil</a>
           {% if request.user|puede_ver_panel %}
@@ -108,7 +108,7 @@
       <div class="header__right">
         {% if request.user.is_authenticated %}
           <span class="header__user-name">
-            Hola, {{ request.user.first_name|default:request.user.username }}
+            Hola, {{ request.user.first_name|default:request.user.email|default:request.user.username }}
           </span>
           <a href="{% url 'usuarios:perfil' %}" class="header__icon" aria-label="Mi cuenta">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
@@ -184,8 +184,9 @@
           <h3 class="search-dialog__section-title" id="searchSpotlightTitle">Descubre nuestras joyas</h3>
           <div class="search-spotlight__grid">
             {% for producto in productos|default:""|slice:":4" %}
+              {% with nombre=producto.nombre|cut:"[DEMO] " %}
               <button class="search-spotlight__card" type="button"
-                      data-search-suggestion="{{ producto.nombre }}">
+                      data-search-suggestion="{{ nombre }}">
                 {% with imagen=producto.imagen_catalogo %}
                 {% if imagen %}
                   <img src="{{ imagen }}"
@@ -195,8 +196,9 @@
                   <img src="{% static 'img/coleccion-almadorada.webp' %}" alt="" loading="lazy">
                 {% endif %}
                 {% endwith %}
-                <span>{{ producto.nombre }}</span>
+                <span>{{ nombre }}</span>
               </button>
+              {% endwith %}
             {% empty %}
               <p class="search-spotlight__empty">Pronto encontrarás nuevas joyas para descubrir.</p>
             {% endfor %}

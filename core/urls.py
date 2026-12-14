@@ -3,7 +3,6 @@ from django.urls import path
 
 from usuarios.forms import RateLimitedAuthenticationForm
 
-
 from . import views, vistas_galeria
 
 app_name = "core"
@@ -25,6 +24,11 @@ urlpatterns = [
         name="cerrar_sesion",
     ),
     path("panel-admin/", views.admin_dashboard, name="admin_dashboard"),
+    path(
+        "panel-admin/modulo/<str:seccion>/",
+        views.admin_module_placeholder,
+        name="admin_modulo",
+    ),
     path(
         "panel-admin/<str:seccion>/",
         views.admin_section,

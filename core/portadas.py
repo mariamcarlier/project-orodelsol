@@ -114,6 +114,7 @@ AYUDA_PORTADA = (
 # Formulario
 # ---------------------------------------------------------------------------
 
+
 class SelectorDePortada(forms.ClearableFileInput):
     """Selector de archivo que enseña la portada guardada y permite quitarla.
 
@@ -222,6 +223,7 @@ class CampoPortada(forms.FileField):
 # ---------------------------------------------------------------------------
 # Archivos en el disco
 # ---------------------------------------------------------------------------
+
 
 def _nombre(coleccion, campo):
     """Nombre del archivo que el objeto en memoria lleva en `campo` ("" si no tiene)."""

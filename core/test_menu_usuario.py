@@ -110,7 +110,7 @@ class MenuDeCuentaTests(TestCase):
     def test_la_barra_superior_conserva_el_boton_del_menu_movil(self):
         response = self.client.get(self.url)
 
-        self.assertContains(response, '<header class="topbar">')
+        self.assertContains(response, '<header class="topbar')
         self.assertContains(response, 'id="menuToggle"')
         self.assertContains(response, 'aria-controls="sidebar"')
 

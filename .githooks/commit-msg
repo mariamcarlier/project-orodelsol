@@ -1,6 +1,6 @@
 #!/bin/sh
 # ---------------------------------------------------------------------------
-# Hook versionado: elimina los trailers "Co-authored-by" de IA en los commits.
+# Hook versionado: elimina los trailers "Co-authored-by" de IA no autorizados.
 #
 # Activar en cada clon (una sola vez por máquina/usuario):
 #     git config core.hooksPath .githooks
@@ -12,13 +12,27 @@
 MSG_FILE="$1"
 [ -f "$MSG_FILE" ] || exit 0
 
-# Identidades IA que no queremos como coautor. Amplía la lista si hace falta.
+# Identidades IA que no queremos como coautor. La identidad estándar de Copilot
+# se permite; amplía la lista si hace falta.
 AI_PATTERN='copilot|claude|anthropic|openai|codex|arena-agent|antigravity|gemini|cursor|tabnine|codeium|codium|qwen|deepseek|aider|chatgpt'
+COPILOT_ALLOWED='^co-authored-by:[[:space:]]*copilot[[:space:]]*<223556219[+]copilot@users[.]noreply[.]github[.]com>[[:space:]]*$'
 
 TMP="$MSG_FILE.ai-scrub.$$"
-# -i: también captura "Co-Authored-By" (como lo escribe Claude).
-# Solo toca líneas que EMPIECEN por co-authored-by: el resto del mensaje
-# (incluso texto que mencione estos nombres) queda intacto.
-grep -Eiv "^co-authored-by:[[:space:]]*($AI_PATTERN)" "$MSG_FILE" > "$TMP" 2>/dev/null || true
+# Solo evalúa trailers; el resto del mensaje queda intacto.
+awk -v ai_pattern="$AI_PATTERN" -v copilot_allowed="$COPILOT_ALLOWED" '
+{
+    line = tolower($0)
+    if (line ~ /^co-authored-by:/) {
+        if (line ~ copilot_allowed) {
+            print
+            next
+        }
+        if (line ~ ai_pattern) {
+            next
+        }
+    }
+    print
+}
+' "$MSG_FILE" > "$TMP"
 mv "$TMP" "$MSG_FILE"
 exit 0

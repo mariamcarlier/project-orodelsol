@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load static %}
+{% load static dashboard_formatos %}
 
 {% block title %}Productos | Oro del Sol{% endblock %}
 
@@ -52,7 +52,7 @@
                 {% if producto.detalle %}<span class="catalog-list-subtitle">{{ producto.detalle }}</span>{% endif %}
               </td>
               <td>{{ producto.coleccion.nombre }}</td>
-              <td class="catalog-list-price">COP ${{ producto.precio|floatformat:0 }}</td>
+              <td class="catalog-list-price">{{ producto.precio|cop }}</td>
               <td><span class="catalog-list-status{% if not producto.activo %} is-inactive{% endif %}">{{ producto.activo|yesno:"Activo,Inactivo" }}</span></td>
               <td>
                 <div class="catalog-list-actions">

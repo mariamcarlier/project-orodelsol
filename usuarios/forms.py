@@ -1,11 +1,9 @@
-from django import forms
-
-from django.contrib.auth import authenticate, get_user_model
+import unicodedata
 
 from allauth.account.forms import SignupForm
+from allauth.socialaccount.models import SocialAccount
 from django import forms
-from django.contrib.auth import get_user_model
-
+from django.contrib.auth import authenticate, get_user_model
 from django.contrib.auth.forms import (
     AuthenticationForm,
     PasswordResetForm,
@@ -15,14 +13,47 @@ from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.utils.crypto import salted_hmac
 
-from .models import Usuario
+from .models import Usuario, generar_username
 
 
 LOGIN_MAX_ATTEMPTS = 5
 LOGIN_ATTEMPT_WINDOW = 15 * 60
 
 
+def _emails_equivalentes(correo_a, correo_b):
+    return (
+        unicodedata.normalize("NFKC", correo_a).casefold()
+        == unicodedata.normalize("NFKC", correo_b).casefold()
+    )
+
+
 class HostAwarePasswordResetForm(PasswordResetForm):
+    def get_users(self, email):
+        """Incluye usuarios activos con contraseña o registrados con cuenta social (Google).
+
+        Por defecto, PasswordResetForm omite cuentas sin contraseña utilizable
+        (por ejemplo, las creadas con Google OAuth). Aquí se permite que esas
+        cuentas puedan establecer o restablecer una contraseña por correo,
+        manteniendo bloqueadas las cuentas inactivas o sin cuenta social.
+        """
+        user_model = get_user_model()
+        email_field_name = user_model.get_email_field_name()
+        active_users = user_model._default_manager.filter(
+            **{
+                f"{email_field_name}__iexact": email,
+                "is_active": True,
+            }
+        )
+        return (
+            user
+            for user in active_users
+            if (
+                user.has_usable_password()
+                or SocialAccount.objects.filter(user=user).exists()
+            )
+            and _emails_equivalentes(email, getattr(user, email_field_name))
+        )
+
     def save(self, request, **kwargs):
         kwargs["domain_override"] = request.get_host()
         return super().save(request=request, **kwargs)
@@ -118,13 +149,14 @@ class RegistroUsuarioForm(UserCreationForm):
     class Meta(UserCreationForm.Meta):
         model = Usuario
         fields = [  # noqa: RUF012
-            "username", "email", "first_name", "last_name",
+            "email", "first_name", "last_name",
             "tipo_documento", "documento", "fecha_nacimiento", "telefono", "rol",
         ]
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         for field_name in (
+            "email",
             "first_name",
             "last_name",
             "tipo_documento",
@@ -139,14 +171,23 @@ class RegistroUsuarioForm(UserCreationForm):
         if email and Usuario.objects.filter(email__iexact=email).exclude(
             pk=self.instance.pk
         ).exists():
-            raise forms.ValidationError("Ya hay registrado un usuario con esta dirección de correo electrónico.")
+            raise forms.ValidationError(
+                "Ya hay registrado un usuario con esta dirección de correo electrónico."
+            )
         return email.lower() if email else email
+
+    def save(self, commit=True):
+        usuario = super().save(commit=False)
+        if not usuario.username:
+            usuario.username = generar_username(usuario.first_name, usuario.email)
+        if commit:
+            usuario.save()
+        return usuario
 
 
 class RegistroClienteForm(RegistroUsuarioForm):
     class Meta(RegistroUsuarioForm.Meta):
         fields = (
-            "username",
             "email",
             "first_name",
             "last_name",
@@ -164,6 +205,8 @@ class RegistroClienteForm(RegistroUsuarioForm):
         if commit:
             usuario.save()
         return usuario
+
+
 class AllauthCrearCuentaForm(SignupForm):
     first_name = forms.CharField(
         label="Nombre",
