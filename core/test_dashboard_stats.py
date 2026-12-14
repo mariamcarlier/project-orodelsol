@@ -223,6 +223,7 @@ class DashboardEstadisticasTests(TestCase):
             password="ClaveSegura123!",
             rol="ADMIN",
             is_staff=True,
+            is_superuser=True,
         )
         self.client.force_login(administrador)
 
@@ -258,6 +259,7 @@ class DashboardEstadisticasTests(TestCase):
             password="ClaveSegura123!",
             rol="ADMIN",
             is_staff=True,
+            is_superuser=True,
         )
         self.client.force_login(administrador)
 

@@ -1,11 +1,11 @@
 """Gestión CRUD de los modelos del proyecto desde una sola pantalla."""
 
+from contextlib import contextmanager
 from decimal import Decimal
 from functools import wraps
 
 from django import forms
 from django.contrib import messages
-from django.contrib.auth.views import redirect_to_login
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import SetPasswordForm
 from django.contrib.auth.models import Group
@@ -16,7 +16,7 @@ from django.db.models import Q
 from django.db.models.deletion import ProtectedError
 from django.forms import inlineformset_factory
 from django.shortcuts import get_object_or_404, redirect, render
-from django.urls import reverse
+from django.urls import NoReverseMatch, reverse
 from django.utils.http import urlencode
 
 from configuracion.forms import (
@@ -353,11 +353,12 @@ class ColeccionForm(forms.ModelForm):
         return datos
 
 
-GRUPOS_MENU = {
+GRUPOS_MENU_BASE = {
     "configuracion": {"title": "Configuración", "icon": "bx-cog"},
 }
+GRUPOS_MENU = dict(GRUPOS_MENU_BASE)
 
-RECURSOS = (
+RECURSOS_BASE = (
     {
         "key": "categorias",
         "title": "Categorías",
@@ -617,6 +618,12 @@ RECURSOS = (
     },
 )
 
+# Registro extensible de recursos del panel. Arranca con una copia de los
+# recursos base inmutables y admite extensiones vía `registrar_recurso()`.
+RECURSOS = [dict(item) for item in RECURSOS_BASE]
+
+TIPOS_RECURSO = ("crud", "vista")
+
 MODULOS_PANEL_VACIOS = {
     "inventario": "Inventario",
     "pedidos": "Pedidos",
@@ -627,20 +634,14 @@ MODULOS_PANEL_VACIOS = {
 
 
 def es_administrador_panel(usuario):
-    return usuario.is_authenticated and (
-        usuario.is_staff or usuario.groups.filter(name="Administrador").exists()
+    return (
+        getattr(usuario, "is_authenticated", False)
+        and getattr(usuario, "is_active", False)
+        and (
+            usuario.is_staff
+            or usuario.groups.filter(name="Administrador").exists()
+        )
     )
-
-
-def panel_admin_requerido(vista):
-    @login_required(login_url="admin:login")
-    @wraps(vista)
-    def vista_protegida(request, *args, **kwargs):
-        if not es_administrador_panel(request.user):
-            return redirect_to_login(request.get_full_path(), reverse("admin:login"))
-        return vista(request, *args, **kwargs)
-
-    return vista_protegida
 
 
 def construir_menu_panel(usuario, modulo_activo):
@@ -671,14 +672,15 @@ def construir_menu_panel(usuario, modulo_activo):
                 "bx-package",
             )
         )
-    tienda.append(
-        entrada(
-            "categorias",
-            "Categorías",
-            reverse("core:admin_section", kwargs={"seccion": "categorias"}),
-            "bx-category",
+    if es_administrador_panel(usuario) or usuario.has_perm("core.view_categoria"):
+        tienda.append(
+            entrada(
+                "categorias",
+                "Categorías",
+                reverse("core:admin_section", kwargs={"seccion": "categorias"}),
+                "bx-category",
+            )
         )
-    )
     if usuario.has_perm("core.view_coleccion"):
         tienda.append(
             entrada(
@@ -688,20 +690,21 @@ def construir_menu_panel(usuario, modulo_activo):
                 "bx-collection",
             )
         )
-    for clave, titulo, icono in (
-        ("inventario", "Inventario", "bx-box"),
-        ("pedidos", "Pedidos", "bx-receipt"),
-        ("clientes", "Clientes", "bx-user"),
-        ("reportes", "Reportes", "bx-bar-chart-alt-2"),
-    ):
-        tienda.append(
-            entrada(
-                clave,
-                titulo,
-                reverse("core:admin_modulo", kwargs={"seccion": clave}),
-                icono,
+    if es_administrador_panel(usuario):
+        for clave, titulo, icono in (
+            ("inventario", "Inventario", "bx-box"),
+            ("pedidos", "Pedidos", "bx-receipt"),
+            ("clientes", "Clientes", "bx-user"),
+            ("reportes", "Reportes", "bx-bar-chart-alt-2"),
+        ):
+            tienda.append(
+                entrada(
+                    clave,
+                    titulo,
+                    reverse("core:admin_modulo", kwargs={"seccion": clave}),
+                    icono,
+                )
             )
-        )
 
     administracion = []
     if es_administrador_panel(usuario):
@@ -733,7 +736,7 @@ def construir_menu_panel(usuario, modulo_activo):
         recursos_configuracion_visibles = [
             recurso
             for recurso in recursos_configuracion
-            if usuario.has_perm(permiso(recurso["model"], "view"))
+            if permiso_lectura(recurso) and usuario.has_perm(permiso_lectura(recurso))
         ]
         if recursos_configuracion_visibles:
             secciones_configuracion = tuple(
@@ -743,38 +746,218 @@ def construir_menu_panel(usuario, modulo_activo):
                 entrada(
                     "configuracion",
                     "Configuración",
-                    reverse(
-                        "core:admin_section",
-                        kwargs={
-                            "seccion": recursos_configuracion_visibles[0]["key"]
-                        },
-                    ),
+                    url_recurso(recursos_configuracion_visibles[0]),
                     "bx-cog",
                     activo_en=("configuracion", *secciones_configuracion),
                 )
             )
 
-    return {"tienda": tienda, "administracion": administracion}
+    recursos = recursos_visibles(usuario)
+    grupos_extra = [
+        grupo
+        for grupo in construir_menu(recursos, modulo_activo)["grupos"]
+        if grupo["key"] != "configuracion"
+    ]
+
+    return {
+        "tienda": tienda,
+        "administracion": administracion,
+        "grupos": grupos_extra,
+    }
 
 
 def permiso(modelo, accion):
     return f"{modelo._meta.app_label}.{accion}_{modelo._meta.model_name}"
 
 
+def permiso_lectura(recurso):
+    """Permiso de negocio requerido para ver el recurso en el panel."""
+    if recurso.get("permiso_ver"):
+        return recurso["permiso_ver"]
+    modelo = recurso.get("model")
+    if modelo is not None:
+        return permiso(modelo, "view")
+    return None
+
+
+def registrar_grupo_menu(clave, *, title, icon):
+    """Registra (de forma idempotente) un grupo desplegable en el menú lateral.
+
+    No duplica grupos si `AppConfig.ready()` se ejecuta más de una vez.
+    """
+    clave = (clave or "").strip()
+    if not clave or not title or not icon:
+        raise ValueError("El grupo de menú requiere clave, title e icon.")
+    GRUPOS_MENU[clave] = {"title": title, "icon": icon}
+    return GRUPOS_MENU[clave]
+
+
+def desregistrar_grupo_menu(clave):
+    """Elimina un grupo registrado (salvo los base) — pensado para pruebas."""
+    if clave in GRUPOS_MENU and clave not in GRUPOS_MENU_BASE:
+        return GRUPOS_MENU.pop(clave)
+    return None
+
+
+def registrar_recurso(configuracion):
+    """Registra (de forma idempotente por `key`) un recurso en el panel propio.
+
+    Soporta dos modos:
+      - ``crud``: requiere ``model`` (se atiende con el motor CRUD del panel).
+      - ``vista``: requiere ``url_name`` y ``permiso_ver`` (vista propia de
+        negocio; la URL se resuelve de forma diferida en cada petición).
+
+    No modifica ``RECURSOS_BASE`` y no duplica recursos si se llama varias veces.
+    """
+    if not isinstance(configuracion, dict):
+        raise ValueError("La configuración del recurso debe ser un diccionario.")
+
+    clave = (configuracion.get("key") or "").strip()
+    if not clave:
+        raise ValueError("El recurso requiere una clave 'key' no vacía.")
+    if not configuracion.get("title") or not configuracion.get("icon"):
+        raise ValueError(f"El recurso '{clave}' requiere 'title' e 'icon'.")
+
+    entrada = dict(configuracion)
+    entrada["key"] = clave
+    tipo = entrada.get("tipo")
+    if tipo is None:
+        tipo = "vista" if "url_name" in entrada and "model" not in entrada else "crud"
+    if tipo not in TIPOS_RECURSO:
+        raise ValueError(f"Tipo de recurso no admitido: {tipo!r}.")
+    entrada["tipo"] = tipo
+
+    if tipo == "crud":
+        if entrada.get("model") is None:
+            raise ValueError(f"El recurso CRUD '{clave}' requiere 'model'.")
+        entrada.setdefault("create_form", None)
+        entrada.setdefault("edit_form", None)
+        entrada.setdefault("columns", ())
+        entrada.setdefault("search_fields", ())
+    else:
+        if not entrada.get("url_name") or not entrada.get("permiso_ver"):
+            raise ValueError(
+                f"El recurso de vista '{clave}' requiere 'url_name' y 'permiso_ver'."
+            )
+
+    entrada.setdefault("description", "")
+
+    for indice, existente in enumerate(RECURSOS):
+        if existente["key"] == clave:
+            RECURSOS[indice] = entrada
+            return entrada
+
+    RECURSOS.append(entrada)
+    return entrada
+
+
+def desregistrar_recurso(clave):
+    """Elimina un recurso por su clave (pensado para limpieza en pruebas)."""
+    for indice, existente in enumerate(RECURSOS):
+        if existente["key"] == clave:
+            return RECURSOS.pop(indice)
+    return None
+
+
+@contextmanager
+def registro_aislado():
+    """Context manager que aísla cambios sobre `RECURSOS` y `GRUPOS_MENU` en pruebas."""
+    recursos_previos = [dict(item) for item in RECURSOS]
+    grupos_previos = {k: dict(v) for k, v in GRUPOS_MENU.items()}
+    try:
+        yield
+    finally:
+        RECURSOS[:] = recursos_previos
+        GRUPOS_MENU.clear()
+        GRUPOS_MENU.update(grupos_previos)
+
+
+def url_recurso(recurso):
+    """Resuelve la URL del recurso en tiempo de petición (nunca en `ready()`)."""
+    try:
+        if recurso.get("tipo") == "vista" or (
+            "url_name" in recurso and "model" not in recurso
+        ):
+            return reverse(recurso["url_name"])
+        return reverse("core:admin_section", kwargs={"seccion": recurso["key"]})
+    except NoReverseMatch:
+        return ""
+
+
+def _clave_orden_grupo(entrada):
+    valor = entrada["recurso"].get("grupo_orden", 0)
+    try:
+        return (0, int(valor), entrada["recurso"]["key"])
+    except (TypeError, ValueError):
+        return (1, str(valor), entrada["recurso"]["key"])
+
+
 def recursos_visibles(usuario):
-    return [
-        item
-        for item in RECURSOS
-        if usuario.has_perm(permiso(item["model"], "view"))
-    ]
+    """Recursos del panel autorizados para `usuario`, con su URL resuelta."""
+    if not getattr(usuario, "is_authenticated", False) or not getattr(
+        usuario, "is_active", False
+    ):
+        return []
+
+    visibles = []
+    for item in RECURSOS:
+        perm = permiso_lectura(item)
+        if not perm or not usuario.has_perm(perm):
+            continue
+        url = url_recurso(item)
+        if not url:
+            continue
+        copia = dict(item)
+        copia["url"] = url
+        visibles.append(copia)
+    return visibles
+
+
+def tiene_acceso_panel(usuario):
+    """True si `usuario` está autenticado, activo y tiene al menos un recurso visible
+    o pertenece al grupo «Administrador».
+    """
+    if not getattr(usuario, "is_authenticated", False) or not getattr(
+        usuario, "is_active", False
+    ):
+        return False
+    return bool(recursos_visibles(usuario)) or usuario.groups.filter(
+        name="Administrador"
+    ).exists()
+
+
+def acceso_panel_requerido(vista):
+    """Control de acceso del panel propio `/panel-admin/`.
+
+    No exige `is_staff` (que controla el acceso técnico a `/admin/`), sino
+    sesión activa y al menos un permiso de negocio visible en el panel:
+      - Anónimo → 302 a LOGIN_URL.
+      - Autenticado sin permisos visibles (incluye is_staff sin permisos) → 403.
+      - Personal comercial en Grupo con permisos de negocio → permitido.
+      - Superusuario activo → permitido por `has_perm()` nativo de Django.
+    """
+
+    @login_required
+    @wraps(vista)
+    def _envuelta(request, *args, **kwargs):
+        if not tiene_acceso_panel(request.user):
+            raise PermissionDenied(
+                "Tu cuenta no tiene permisos para acceder al panel de administración."
+            )
+        return vista(request, *args, **kwargs)
+
+    return _envuelta
 
 
 def construir_menu(recursos, clave_activa=None):
     sueltos = []
     agrupados = {}
     for recurso in recursos:
-        entrada = {"recurso": recurso, "activo": recurso["key"] == clave_activa}
-        clave_grupo = recurso.get("grupo")
+        item = dict(recurso)
+        if not item.get("url") and ("model" in item or "url_name" in item):
+            item["url"] = url_recurso(item)
+        entrada = {"recurso": item, "activo": item["key"] == clave_activa}
+        clave_grupo = item.get("grupo")
         if clave_grupo in GRUPOS_MENU:
             agrupados.setdefault(clave_grupo, []).append(entrada)
         else:
@@ -784,7 +967,7 @@ def construir_menu(recursos, clave_activa=None):
     for clave_grupo, datos in GRUPOS_MENU.items():
         items = sorted(
             agrupados.get(clave_grupo, []),
-            key=lambda entrada: entrada["recurso"].get("grupo_orden", 0),
+            key=_clave_orden_grupo,
         )
         if items:
             grupos.append(
@@ -799,8 +982,8 @@ def construir_menu(recursos, clave_activa=None):
     return {"sueltos": sueltos, "grupos": grupos}
 
 
-def construir_migas(clave=None):
-    """Arma las migas de pan: Panel > [grupo] > [recurso].
+def construir_migas(clave=None, *, extra=None):
+    """Arma las migas de pan: Panel > [grupo] > [recurso] [> extra...].
 
     Cada miga es {"title": str, "url": str | None}. La última nunca lleva
     enlace porque es la página actual; el grupo tampoco, porque no tiene
@@ -817,8 +1000,30 @@ def construir_migas(clave=None):
     grupo = GRUPOS_MENU.get(recurso.get("grupo"))
     if grupo:
         migas.append({"title": grupo["title"], "url": None})
-    migas.append({"title": recurso["title"], "url": None})
+
+    extras = [texto for texto in (extra or ()) if texto]
+    if extras:
+        migas.append({"title": recurso["title"], "url": url_recurso(recurso) or None})
+        for texto in extras[:-1]:
+            migas.append({"title": texto, "url": None})
+        migas.append({"title": extras[-1], "url": None})
+    else:
+        migas.append({"title": recurso["title"], "url": None})
     return migas
+
+
+def contexto_panel(request, clave_activa=None, *, migas_extra=None):
+    """Contexto visual compartido para vistas que heredan `base_dashboard.html`.
+
+    Es un helper estrictamente de presentación: NO sustituye la comprobación
+    de permisos que cada vista debe ejecutar por su cuenta.
+    """
+    recursos = recursos_visibles(request.user)
+    return {
+        "recursos": recursos,
+        "menu_lateral": construir_menu(recursos, clave_activa),
+        "migas": construir_migas(clave_activa, extra=migas_extra),
+    }
 
 
 def obtener_celda(objeto, campo):
@@ -1226,7 +1431,7 @@ def procesar_accion(request, clave, configuracion):
     return formularios, formulario_abierto
 
 
-@panel_admin_requerido
+@acceso_panel_requerido
 def admin_dashboard(request):
     if request.method != "GET":
         return HttpResponseNotAllowed(["GET"])
@@ -1246,7 +1451,7 @@ def admin_dashboard(request):
     )
 
 
-@panel_admin_requerido
+@acceso_panel_requerido
 def admin_section(request, seccion):
     configuracion = next(
         (item for item in RECURSOS if item["key"] == seccion),
@@ -1254,8 +1459,16 @@ def admin_section(request, seccion):
     )
     if configuracion is None:
         raise PermissionDenied("El módulo solicitado no está disponible.")
-    if not request.user.has_perm(permiso(configuracion["model"], "view")):
+
+    perm = permiso_lectura(configuracion)
+    if not perm or not request.user.has_perm(perm):
         raise PermissionDenied
+
+    if configuracion.get("tipo") == "vista" or "model" not in configuracion:
+        destino = url_recurso(configuracion)
+        if not destino:
+            raise PermissionDenied("El módulo solicitado no está disponible.")
+        return redirect(destino)
 
     if request.method == "POST":
         resultado = procesar_accion(request, seccion, configuracion)
@@ -1283,7 +1496,7 @@ def admin_section(request, seccion):
     )
 
 
-@panel_admin_requerido
+@acceso_panel_requerido
 def admin_module_placeholder(request, seccion):
     if request.method != "GET":
         return HttpResponseNotAllowed(["GET"])

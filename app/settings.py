@@ -60,6 +60,7 @@ INSTALLED_APPS = [
     "usuarios",
     "core",
     "configuracion",
+    "mayoristas",
 ]
 
 
@@ -189,6 +190,22 @@ STORAGES = {
 MEDIA_URL = "media/"
 MEDIA_ROOT = BASE_DIR / "media"
 
+# Documentos privados del canal mayorista (VM-19, DEC-10).
+# Directorio HERMANO de MEDIA_ROOT y fuera de MEDIA_URL: nada de lo que se
+# guarde aquí se sirve por URL. La descarga pasa por una vista que comprueba
+# permisos (ver mayoristas/storage.py).
+PRIVATE_MEDIA_ROOT = Path(os.getenv("PRIVATE_MEDIA_ROOT", BASE_DIR / "media-privado"))
+
+# Tamaño máximo de un documento que sube el administrador (10 MB). Un RUT o
+# una Cámara de Comercio en PDF no llegan ni a 2 MB; el tope evita que alguien
+# llene el disco con un archivo enorme.
+DOCUMENTO_MAX_BYTES = 10 * 1024 * 1024
+
+# Canal de contacto comercial para el canal mayorista (VM-18).
+# Pendiente de que la propietaria confirme el canal oficial: hoy el pie del sitio deja los enlaces sociales como «por configurar», así que no hay uno que reutilizar. Si queda vacío, la pantalla muestra un aviso neutro en lugar de un botón que no lleva a ninguna parte. Espera una URL completa: "https://wa.me/57XXXXXXXXXX", "mailto:<correo>" o "tel:<número>".
+
+CONTACTO_MAYORISTAS_URL = os.getenv("CONTACTO_MAYORISTAS_URL", "")
+
 # ENVÍO DE CORREOS ELECTRÓNICOS (SMTP GMAIL)
 EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
 EMAIL_HOST = os.getenv("EMAIL_HOST", "smtp.gmail.com").strip()
@@ -224,4 +241,3 @@ CSRF_COOKIE_SECURE = not DEBUG
 # Optimización para pruebas (tests)
 if "test" in sys.argv:
     PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
-

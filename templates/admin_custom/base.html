@@ -9,7 +9,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600;700&family=Questrial&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{% static 'css/tokens.css' %}">
-    <link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=15">
+    <link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=16">
     {% block extra_css %}{% endblock %}
     <link rel="stylesheet" href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css">
 </head>
@@ -53,6 +53,20 @@
                     {% endif %}
                 {% endfor %}
             </ul>
+
+            {% for grupo in menu_panel.grupos %}
+                <h2 class="sidebar-group-title">{{ grupo.title }}</h2>
+                <ul>
+                    {% for entrada in grupo.items %}
+                        <li class="menu-item{% if entrada.activo %} active{% endif %}">
+                            <a href="{{ entrada.recurso.url }}"{% if entrada.activo %} aria-current="page"{% endif %}>
+                                <i class="bx {{ entrada.recurso.icon }}" aria-hidden="true"></i>
+                                <span>{{ entrada.recurso.title }}</span>
+                            </a>
+                        </li>
+                    {% endfor %}
+                </ul>
+            {% endfor %}
 
             {% if menu_panel.administracion %}
                 <h2 class="sidebar-group-title">Administración</h2>

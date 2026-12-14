@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Datos de mi Empresa | Joyas Oro del Sol{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/mayoristas.css' %}?v=4">
+{% endblock %}
+
+{% block content %}
+<section class="b2b-page" aria-labelledby="b2b-empresa-title">
+
+  <div class="b2b-page__intro">
+    <span class="eyebrow">Mi cuenta mayorista</span>
+    <h1 id="b2b-empresa-title" class="heading">Datos de mi <em>Empresa</em></h1>
+    <p class="body-text">
+      Información comercial vigente registrada para tu cuenta en Joyas Oro del Sol.
+    </p>
+  </div>
+
+  {% include "mayoristas/_migas.html" %}
+
+  {% if requiere_regularizacion %}
+    <div class="b2b-card b2b-card--empty" role="note">
+      <h2 class="b2b-card__title">Regularización comercial pendiente</h2>
+      <p class="b2b-card__text">{{ mensaje_regularizacion }}</p>
+      <p class="b2b-card__note">
+        Tu acceso de consulta al catálogo mayorista se conserva mientras administración
+        completa el registro comercial de tu empresa.
+      </p>
+      <p class="b2b-card__actions">
+        <a class="btn btn--primary b2b-card__action" href="{% url 'mayoristas:catalogo' %}">
+          Ver catálogo mayorista
+        </a>
+        <a class="btn btn--ghost b2b-card__action" href="{% url 'usuarios:perfil' %}">
+          Volver a mi cuenta
+        </a>
+      </p>
+    </div>
+  {% else %}
+    <div class="b2b-card b2b-card--datos">
+      <header class="b2b-card__header">
+        <div>
+          <h2 class="b2b-card__title">{{ cliente.nombre_comercial }}</h2>
+          <p class="b2b-card__meta">
+            Estado comercial: <strong>{{ cliente.get_estado_comercial_display }}</strong>
+            {% if cliente.aprobado_en %}· Aprobado el {{ cliente.aprobado_en|date:"d/m/Y" }}{% endif %}
+          </p>
+        </div>
+      </header>
+
+      {% if not cliente.esta_activo %}
+        <div class="b2b-aviso b2b-aviso--pendiente" role="note">
+          Tu relación comercial se encuentra actualmente en estado
+          <strong>{{ cliente.get_estado_comercial_display }}</strong>. Contacta con
+          administración si necesitas reactivar operaciones comerciales.
+        </div>
+      {% endif %}
+
+      <dl class="b2b-datos">
+        <div class="b2b-datos__item">
+          <dt>Tipo de persona</dt>
+          <dd>{{ cliente.get_tipo_persona_display }}</dd>
+        </div>
+        <div class="b2b-datos__item">
+          <dt>NIT o cédula</dt>
+          <dd>{{ cliente.nit }}</dd>
+        </div>
+        <div class="b2b-datos__item">
+          <dt>Nombre comercial</dt>
+          <dd>{{ cliente.nombre_comercial }}</dd>
+        </div>
+        <div class="b2b-datos__item">
+          <dt>Representante legal</dt>
+          <dd>{{ cliente.representante_legal }}</dd>
+        </div>
+        <div class="b2b-datos__item">
+          <dt>Ciudad</dt>
+          <dd>{{ cliente.ciudad }}</dd>
+        </div>
+        <div class="b2b-datos__item">
+          <dt>Teléfono comercial</dt>
+          <dd>{{ cliente.telefono }}</dd>
+        </div>
+        <div class="b2b-datos__item">
+          <dt>Correo comercial</dt>
+          <dd>{{ cliente.correo }}</dd>
+        </div>
+        {% if cliente.canal_venta %}
+          <div class="b2b-datos__item">
+            <dt>Dónde vende</dt>
+            <dd>{{ cliente.canal_venta }}</dd>
+          </div>
+        {% endif %}
+      </dl>
+
+      <p class="b2b-card__note">
+        Si necesitas actualizar alguno de estos datos comerciales, solicita el cambio
+        a través de tu contacto comercial o administración.
+      </p>
+
+      <p class="b2b-card__actions">
+        <a class="btn btn--primary b2b-card__action" href="{% url 'mayoristas:catalogo' %}">
+          Ver catálogo mayorista
+        </a>
+        <a class="btn btn--ghost b2b-card__action" href="{% url 'mayoristas:mi_solicitud' %}">
+          Estado de mi solicitud
+        </a>
+        {% if cliente.solicitud_origen_id %}
+          <a class="btn btn--ghost b2b-card__action" href="{% url 'mayoristas:documentos' cliente.solicitud_origen_id %}">
+            Mis documentos
+          </a>
+        {% endif %}
+      </p>
+    </div>
+  {% endif %}
+
+  <p class="b2b-page__back">
+    <a href="{% url 'usuarios:perfil' %}">← Volver a mi cuenta</a>
+  </p>
+</section>
+{% endblock %}
