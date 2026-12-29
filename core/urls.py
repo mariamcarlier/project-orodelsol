@@ -11,6 +11,11 @@ urlpatterns = [
     path("", views.inicio, name="inicio"),
     path("catalogo/", views.catalogo, name="catalogo"),
     path(
+        "catalogo/<int:pk>/",
+        views.catalogo_detalle,
+        name="catalogo_detalle",
+    ),
+    path(
         "login/",
         auth_views.LoginView.as_view(
             template_name="registration/login.html",

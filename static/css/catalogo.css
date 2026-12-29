@@ -1,3 +1,8 @@
+/* ═══════════════════════════════════════════════════════════════
+   catalogo.css — Catálogo público estilo joyería editorial (Pandora)
+   Usa exclusivamente variables de static/css/tokens.css
+   ═══════════════════════════════════════════════════════════════ */
+
 .catalog-body #searchToggle,
 .catalog-body #siteSearch {
   display: none;
@@ -7,21 +12,23 @@
   width: min(var(--container-lg), calc(100% - 2 * var(--gutter)));
   margin: 0 auto;
   padding-block: var(--space-page-top) var(--space-page-bottom);
+  overflow-x: clip;
 }
 
+/* ── Cabecera compacta ── */
 .catalog-heading {
-  margin-bottom: 36px;
+  margin-bottom: 24px;
   text-align: center;
 }
 
 .catalog-heading .eyebrow {
   display: block;
-  margin-bottom: 12px;
+  margin-bottom: 8px;
   color: var(--color-cacao);
 }
 
 .catalog-heading .heading {
-  margin-bottom: 8px;
+  margin-bottom: 6px;
 }
 
 .catalog-heading .body-text {
@@ -29,138 +36,228 @@
   color: var(--color-text-muted);
 }
 
-.catalog-search {
-  width: 100%;
-  margin: 48px 0;
-}
-
-.catalog-search__title {
-  margin: 0 0 22px;
-  color: var(--color-text-muted);
-  font-family: var(--font-display);
-  font-size: clamp(26px, 3vw, 34px);
-  font-weight: 400;
-}
-
-.catalog-search__form {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  border-bottom: 1px solid var(--color-text-dark);
-  transition: border-color var(--ease-smooth);
-}
-
-.catalog-search__form:focus-within {
-  border-color: var(--color-cacao);
-}
-
-.catalog-search__form > svg {
-  flex: 0 0 20px;
-  width: 20px;
-  height: 20px;
-  color: var(--color-text-muted);
-  pointer-events: none;
-}
-
-.catalog-search__form input {
-  width: 100%;
-  min-width: 0;
-  height: 58px;
-  padding: 0;
-  border: 0;
-  outline: 0;
-  background: transparent;
-  color: var(--color-text-dark);
-  font: inherit;
-  font-size: 15px;
-}
-
-.catalog-search__form input::placeholder {
-  color: var(--color-text-muted);
-  opacity: .8;
-}
-
-.catalog-search__form input:focus-visible {
-  outline: none;
-}
-
-.catalog-search__popular {
-  margin-top: 44px;
-}
-
-.catalog-search__popular h3 {
-  margin: 0 0 16px;
-  color: var(--color-text-dark);
-  font-family: var(--font-display);
-  font-size: 20px;
-  font-weight: 400;
-}
-
-.catalog-search__popular nav {
+/* ── Chips de categoría (JODS-41) ── */
+.catalog-filters {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px 24px;
+  justify-content: center;
+  gap: 10px;
+  margin: 0 0 28px;
 }
 
-.catalog-search__popular a,
-.catalog-search__clear {
-  color: var(--color-cacao);
-  font-size: 14px;
-  text-underline-offset: 3px;
-}
-
-.catalog-search__popular a {
-  text-decoration: none;
-  transition: color var(--ease-fast);
-}
-
-.catalog-search__popular a:hover,
-.catalog-search__clear:hover {
-  color: var(--color-cacao-hover);
-  text-decoration: underline;
-}
-
-.catalog-search__clear:hover {
-  color: var(--color-cacao-hover);
-}
-
-.catalog-search__clear {
+.catalog-filter-chip {
   display: inline-flex;
-  margin-top: 18px;
+  align-items: center;
+  min-height: 40px;
+  padding: 8px 20px;
+  border: 1px solid var(--color-oro-borde);
+  border-radius: var(--radius-full);
+  background: var(--color-offwhite);
+  color: var(--color-text-dark);
+  font-size: 13px;
+  letter-spacing: 0.02em;
+  text-decoration: none;
+  transition: background var(--ease-fast), color var(--ease-fast), border-color var(--ease-fast);
 }
 
-.catalog-search__popular a:focus-visible,
-.catalog-search__clear:focus-visible {
-  outline: 0;
-  box-shadow: var(--focus-ring);
+.catalog-filter-chip:hover {
+  border-color: var(--color-cacao);
+  color: var(--color-cacao);
+}
+
+.catalog-filter-chip.is-active {
+  border-color: var(--color-cacao);
+  background: var(--color-cacao);
+  color: var(--color-text-on-dark);
+}
+
+/* ── Barra horizontal de filtros y orden (estilo Pandora) ── */
+.catalog-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px 24px;
+  padding-block: 16px;
+  margin-bottom: 28px;
+  border-top: 1px solid var(--color-nude);
+  border-bottom: 1px solid var(--color-nude);
+}
+
+.catalog-toolbar__meta {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
 }
 
 .catalog-results__count {
-  margin: 0 0 18px;
+  margin: 0;
   color: var(--color-text-muted);
   font-size: 13px;
 }
 
+.catalog-results__count strong {
+  color: var(--color-text-dark);
+  font-weight: 600;
+}
+
+.catalog-active-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.catalog-active-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border: 1px solid var(--color-oro-borde);
+  border-radius: var(--radius-full);
+  background: var(--color-ivory);
+  color: var(--color-text-dark);
+  font-size: 12px;
+  text-decoration: none;
+  transition: border-color var(--ease-fast), color var(--ease-fast);
+}
+
+.catalog-active-pill:hover {
+  border-color: var(--color-cacao);
+  color: var(--color-cacao);
+}
+
+.catalog-search__clear {
+  color: var(--color-cacao);
+  font-size: 12px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.catalog-search__clear:hover {
+  color: var(--color-cacao-hover);
+}
+
+.catalog-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.catalog-controls__search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 210px;
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--color-nude);
+  border-radius: var(--radius);
+  background: var(--color-offwhite);
+  transition: border-color var(--ease-fast);
+}
+
+.catalog-controls__search:focus-within {
+  border-color: var(--color-cacao);
+}
+
+.catalog-controls__search svg {
+  flex: 0 0 16px;
+  width: 16px;
+  height: 16px;
+  color: var(--color-text-muted);
+}
+
+.catalog-controls__search input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--color-text-dark);
+  font-family: var(--font-body);
+  font-size: 13px;
+}
+
+.catalog-controls__search input::placeholder {
+  color: var(--color-text-muted);
+}
+
+.catalog-select {
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--color-nude);
+  border-radius: var(--radius);
+  background: var(--color-offwhite);
+  color: var(--color-text-dark);
+  font-family: var(--font-body);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.catalog-select:hover,
+.catalog-select:focus-visible {
+  border-color: var(--color-cacao);
+  outline: 0;
+}
+
+.catalog-submit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 40px;
+  padding: 0 18px;
+  border: 1px solid var(--color-cacao);
+  border-radius: var(--radius);
+  background: var(--color-cacao);
+  color: var(--color-text-on-dark);
+  font-family: var(--font-body);
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background var(--ease-fast), border-color var(--ease-fast);
+}
+
+.catalog-submit:hover {
+  background: var(--color-cacao-hover);
+  border-color: var(--color-cacao-hover);
+}
+
+.catalog-filter-chip:focus-visible,
+.catalog-active-pill:focus-visible,
+.catalog-search__clear:focus-visible,
+.catalog-submit:focus-visible {
+  outline: 0;
+  box-shadow: var(--focus-ring);
+}
+
+/* ── Grilla y tarjetas limpias estilo joyería ── */
 .catalog-grid {
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  row-gap: 36px;
+  row-gap: 40px;
 }
 
 .catalog-empty {
   grid-column: 1 / -1;
   margin: 0;
-  padding: 40px 20px;
+  padding: 48px 20px;
+  border: 1px solid var(--color-nude);
+  border-radius: var(--radius-lg);
   background: var(--color-offwhite);
   color: var(--color-text-muted);
   text-align: center;
 }
 
+/* ── Paginación ── */
 .catalog-pagination {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 18px;
-  margin-top: 40px;
+  margin-top: 48px;
   color: var(--color-text-muted);
   font-size: 13px;
 }
@@ -169,8 +266,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 44px;
-  padding: 8px 16px;
+  min-height: 42px;
+  padding: 8px 18px;
   border: 1px solid var(--color-cacao);
   border-radius: var(--radius);
   background: var(--color-cacao);
@@ -184,46 +281,121 @@
 }
 
 @media (max-width: 900px) {
+  .catalog-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .catalog-controls {
+    width: 100%;
+  }
+
+  .catalog-controls__search {
+    flex: 1 1 200px;
+  }
+
   .catalog-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
 @media (max-width: 600px) {
-  .catalog-search {
-    margin: 36px 0;
+  /* Chips deslizables en una fila (estilo Pandora móvil) */
+  .catalog-filters {
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding-bottom: 4px;
+    margin-bottom: 20px;
   }
 
-  .catalog-search__form {
+  .catalog-filters::-webkit-scrollbar {
+    display: none;
+  }
+
+  .catalog-filter-chip {
+    flex: 0 0 auto;
+    min-height: 42px;
+    padding: 8px 16px;
+    white-space: nowrap;
+  }
+
+  .catalog-toolbar {
+    padding-block: 14px;
+    margin-bottom: 22px;
+    gap: 14px;
+  }
+
+  /* Buscador a ancho completo + Colección/Orden lado a lado */
+  .catalog-controls {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px;
   }
 
-  .catalog-search__form input {
-    height: 52px;
+  .catalog-controls__search {
+    grid-column: 1 / -1;
+    min-width: 0;
+    height: 44px;
+  }
+
+  /* font-size 16px evita zoom automático en iOS Safari */
+  .catalog-controls__search input {
+    font-size: 16px;
+  }
+
+  .catalog-select {
+    width: 100%;
+    min-width: 0;
+    height: 44px;
     font-size: 14px;
   }
 
-  .catalog-search__popular {
-    margin-top: 32px;
+  .catalog-submit {
+    grid-column: 1 / -1;
+    width: 100%;
+    height: 44px;
   }
 
-  .catalog-search__popular nav {
-    gap: 12px 18px;
-  }
-
-  .catalog-search__popular a {
-    min-height: 36px;
-    display: inline-flex;
-    align-items: center;
-  }
-
+  /* Grilla de 2 columnas estilo Pandora en celular */
   .catalog-grid {
-    grid-template-columns: 1fr;
-    max-width: 340px;
-    margin-inline: auto;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 24px 12px;
+    max-width: none;
+  }
+
+  .catalog-grid .product-card__name {
+    font-size: 15px;
+    line-height: 1.25;
+  }
+
+  .catalog-grid .product-card__price {
+    font-size: 14px;
+  }
+
+  .catalog-grid .product-card__bar {
+    opacity: 1;
+    transform: translateY(0);
+    padding: 9px 8px;
+    font-size: 11px;
   }
 
   .catalog-pagination {
     flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 36px;
+  }
+
+  .catalog-pagination a {
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 360px) {
+  .catalog-controls,
+  .catalog-grid {
+    grid-template-columns: 1fr;
   }
 }

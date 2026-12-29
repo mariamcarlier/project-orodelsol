@@ -7,13 +7,13 @@ from django.core.exceptions import PermissionDenied
 
 from django.db.models import Count, Q
 from django.db.models.deletion import ProtectedError
-from django.http import JsonResponse
+from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
-from django.urls import reverse_lazy
-from django.views.decorators.http import require_http_methods, require_POST
+from django.urls import reverse, reverse_lazy
+from django.views.decorators.http import require_GET, require_http_methods, require_POST
 from django.views.generic import CreateView, DeleteView, ListView, UpdateView
 
-from . import servicio_galeria
+from . import selectors_catalogo, servicio_galeria
 from .dashboard import (
     ColeccionForm,
     ProductoForm,
@@ -73,20 +73,39 @@ def inicio(request):
 
 def catalogo(request):
     busqueda = request.GET.get("q", "").strip()
-    productos = (
-        Producto.objects.publicos()
-        .select_related("coleccion")
-        .prefetch_related("piedras")
-        .con_fotografia_principal()
-    )
-    if busqueda:
-        productos = productos.filter(
-            Q(nombre__icontains=busqueda)
-            | Q(detalle__icontains=busqueda)
-            | Q(descripcion__icontains=busqueda)
-            | Q(coleccion__nombre__icontains=busqueda)
-            | Q(categoria__nombre__icontains=busqueda)
+    categoria_param = request.GET.get("categoria", "").strip()
+    coleccion_param = request.GET.get("coleccion", "").strip()
+    orden_param = request.GET.get("orden", "destacados").strip()
+    ordenes_validos = dict(selectors_catalogo.ORDENES_CATALOGO)
+    orden = orden_param if orden_param in ordenes_validos else "destacados"
+
+    categorias = list(selectors_catalogo.listar_categorias_activas())
+    colecciones = list(selectors_catalogo.listar_colecciones_activas())
+
+    categoria_activa = None
+    if categoria_param.isdecimal():
+        categoria_pk = int(categoria_param)
+        categoria_activa = next(
+            (cat for cat in categorias if cat.pk == categoria_pk),
+            None,
         )
+
+    coleccion_activa = None
+    if coleccion_param.isdecimal():
+        coleccion_pk = int(coleccion_param)
+        coleccion_activa = next(
+            (col for col in colecciones if col.pk == coleccion_pk),
+            None,
+        )
+
+    categoria_id = categoria_activa.pk if categoria_activa else None
+    coleccion_id = coleccion_activa.pk if coleccion_activa else None
+    productos = selectors_catalogo.buscar_productos_catalogo(
+        busqueda=busqueda,
+        categoria_id=categoria_id,
+        coleccion_id=coleccion_id,
+        orden=orden,
+    )
 
     pagina = Paginator(productos, 12).get_page(request.GET.get("page"))
     return render(
@@ -96,6 +115,66 @@ def catalogo(request):
             "productos": pagina,
             "total_productos": pagina.paginator.count,
             "busqueda": busqueda,
+            "categorias": categorias,
+            "categoria_activa": categoria_activa,
+            "categoria_id": categoria_id,
+            "colecciones": colecciones,
+            "coleccion_activa": coleccion_activa,
+            "coleccion_id": coleccion_id,
+            "orden": orden,
+            "ordenes_disponibles": selectors_catalogo.ORDENES_CATALOGO,
+            "hay_filtros": bool(busqueda or categoria_activa or coleccion_activa),
+        },
+    )
+
+
+@require_GET
+def catalogo_detalle(request, pk):
+    """Ficha pública del producto con galería, variantes y disponibilidad."""
+    producto = selectors_catalogo.obtener_producto_publico(pk)
+    if producto is None:
+        raise Http404("El producto no está disponible.")
+
+    galeria = selectors_catalogo.obtener_galeria_publica(producto)
+    variantes, variantes_json = selectors_catalogo.obtener_variantes_publicas(producto)
+    materiales_variantes, tallas_variantes = selectors_catalogo.agrupar_opciones_variantes(
+        variantes_json
+    )
+    relacionados = selectors_catalogo.obtener_relacionados(producto)
+
+    # Seleccionar por defecto la primera variante disponible (o la primera si todas están agotadas)
+    variante_inicial = next(
+        (item for item in variantes_json if item["disponible"]),
+        variantes_json[0] if variantes_json else None,
+    )
+
+    breadcrumbs = [
+        ("Inicio", reverse("core:inicio")),
+        ("Catálogo", reverse("core:catalogo")),
+    ]
+    if producto.categoria and producto.categoria.activa:
+        breadcrumbs.append(
+            (
+                producto.categoria.nombre,
+                f"{reverse('core:catalogo')}?categoria={producto.categoria_id}",
+            )
+        )
+    breadcrumbs.append((producto.nombre, None))
+
+    return render(
+        request,
+        "core/catalogo/detalle.html",
+        {
+            "producto": producto,
+            "galeria": galeria,
+            "variantes": variantes,
+            "variantes_json": variantes_json,
+            "materiales_variantes": materiales_variantes,
+            "tallas_variantes": tallas_variantes,
+            "variante_inicial": variante_inicial,
+            "tiene_variantes": bool(variantes_json),
+            "relacionados": relacionados,
+            "breadcrumbs": breadcrumbs,
         },
     )
 

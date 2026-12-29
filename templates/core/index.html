@@ -147,13 +147,15 @@
         <article class="product-card reveal" data-product-id="{{ producto.pk }}">
           <div class="product-card__media">
             {# Fotografía principal de la galería o, si el producto aún no la usa, su URL (Paso 03d). #}
-            {% with imagen=producto.imagen_catalogo %}
-            {% if imagen %}
-              <img src="{{ imagen }}" data-image-fallback="{% static 'img/coleccion-almadorada.webp' %}" alt="{{ producto.nombre }}" loading="lazy">
-            {% else %}
-              <img src="{% static 'img/coleccion-almadorada.webp' %}" alt="{{ producto.nombre }}" loading="lazy">
-            {% endif %}
-            {% endwith %}
+            <a class="product-card__media-link" href="{% url 'core:catalogo_detalle' producto.pk %}" aria-label="Ver detalle de {{ producto.nombre }}">
+              {% with imagen=producto.imagen_catalogo %}
+              {% if imagen %}
+                <img src="{{ imagen }}" data-image-fallback="{% static 'img/coleccion-almadorada.webp' %}" alt="{{ producto.nombre }}" loading="lazy">
+              {% else %}
+                <img src="{% static 'img/coleccion-almadorada.webp' %}" alt="{{ producto.nombre }}" loading="lazy">
+              {% endif %}
+              {% endwith %}
+            </a>
             {% if producto.destacado %}<span class="product-card__badge product-card__badge--fav">Destacado</span>{% endif %}
             <div class="product-card__actions">
               <button class="product-card__btn" type="button" data-action="favorite"
@@ -168,7 +170,9 @@
           </div>
           <div class="product-card__info">
             <span class="product-card__label">{{ producto.coleccion.nombre }}</span>
-            <h3 class="product-card__name">{{ producto.nombre }}</h3>
+            <h3 class="product-card__name">
+              <a class="product-card__link" href="{% url 'core:catalogo_detalle' producto.pk %}">{{ producto.nombre }}</a>
+            </h3>
             <p class="product-card__price"><strong>{{ producto.precio|cop }}</strong></p>
             {% if producto.codigo %}<span class="product-card__label">Ref. {{ producto.codigo }}</span>{% endif %}
             {% if producto.personalizable %}
