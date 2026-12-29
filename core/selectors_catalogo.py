@@ -8,6 +8,7 @@ evitando sobrecargar `core/views.py`.
 
 from django.conf import settings
 from django.db.models import Q
+from django.urls import reverse
 
 from .models import Categoria, Coleccion, Producto, VarianteProducto
 from .templatetags.dashboard_formatos import cop
@@ -201,3 +202,40 @@ def obtener_relacionados(producto, limite=4):
             )[:faltan]
         )
     return relacionados
+
+
+def obtener_productos_destacados_inicio(limite=4):
+    """Devuelve `(productos, solo_destacados)` para la vitrina de portada.
+
+    Si hay productos marcados como `destacado=True`, muestra únicamente esos
+    para no mezclar todo el catálogo en la página principal. Si ninguno está
+    marcado todavía, muestra hasta `limite` productos públicos como respaldo.
+    """
+    base = (
+        Producto.objects.publicos()
+        .select_related("coleccion")
+        .prefetch_related("piedras")
+        .con_fotografia_principal()
+    )
+    destacados = list(base.filter(destacado=True)[:limite])
+    if destacados:
+        return destacados, True
+    return list(base[:limite]), False
+
+
+def serializar_productos_para_favoritos():
+    """Serializa el catálogo público para renderizar `/favoritos/` desde el navegador."""
+    productos = buscar_productos_catalogo()
+    return [
+        {
+            "id": str(producto.pk),
+            "nombre": producto.nombre.replace("[DEMO] ", ""),
+            "coleccion": producto.coleccion.nombre.replace("[DEMO] ", ""),
+            "codigo": producto.codigo or "",
+            "precio": int(producto.precio),
+            "precio_cop": cop(producto.precio),
+            "imagen": producto.imagen_catalogo or "",
+            "url": reverse("core:catalogo_detalle", args=[producto.pk]),
+        }
+        for producto in productos
+    ]

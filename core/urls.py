@@ -15,6 +15,7 @@ urlpatterns = [
         views.catalogo_detalle,
         name="catalogo_detalle",
     ),
+    path("favoritos/", views.favoritos, name="favoritos"),
     path(
         "login/",
         auth_views.LoginView.as_view(

@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Mis favoritos | Oro del Sol{% endblock %}
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/favoritos.css' %}?v=1">
+{% endblock %}
+
+{% block content %}
+<section class="favorites-page" aria-labelledby="favoritosTitulo">
+  {% include "partials/breadcrumbs.html" %}
+
+  <header class="favorites-heading">
+    <span class="eyebrow">Tu selección</span>
+    <h1 class="heading" id="favoritosTitulo">Mis <em>favoritos</em></h1>
+    <p class="body-text favorites-heading__count" id="favoritosConteo" aria-live="polite">
+      Cargando tus joyas guardadas...
+    </p>
+  </header>
+
+  <div class="products-grid favorites-grid" id="favoritosGrid"
+       data-fallback-image="{% static 'img/coleccion-almadorada.webp' %}"></div>
+
+  <div class="favorites-empty" id="favoritosVacio" hidden>
+    <p class="favorites-empty__title">Aún no tienes joyas en favoritos</p>
+    <p class="body-text favorites-empty__text">
+      Pulsa el corazón ♡ en cualquier pieza del catálogo para guardarla aquí y volver a verla cuando quieras.
+    </p>
+    <a class="favorites-empty__cta" href="{% url 'core:catalogo' %}">Explorar catálogo</a>
+  </div>
+</section>
+
+{{ productos_favoritos_json|json_script:"favoritos-catalogo-data" }}
+{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'js/modulos/catalogo/favoritos/vista.js' %}?v=1"></script>
+{% endblock %}

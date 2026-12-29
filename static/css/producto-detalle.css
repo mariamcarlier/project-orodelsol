@@ -305,6 +305,40 @@
   margin-top: 26px;
 }
 
+.product-detail__cta-row {
+  display: flex;
+  align-items: stretch;
+  gap: 10px;
+  width: 100%;
+}
+
+.product-detail__fav {
+  flex: 0 0 50px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 50px;
+  border: 1px solid var(--color-oro-borde);
+  border-radius: var(--radius);
+  background: var(--color-offwhite);
+  color: var(--color-cacao);
+  font-size: 20px;
+  cursor: pointer;
+  transition: background var(--ease-fast), color var(--ease-fast), border-color var(--ease-fast);
+}
+
+.product-detail__fav:hover,
+.product-detail__fav.is-active {
+  border-color: var(--color-cacao);
+  background: var(--color-cacao);
+  color: var(--color-text-on-dark);
+}
+
+.product-detail__fav:focus-visible {
+  outline: 0;
+  box-shadow: var(--focus-ring);
+}
+
 .product-detail__cta {
   display: inline-flex;
   align-items: center;

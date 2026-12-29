@@ -284,15 +284,33 @@ button {
     linear-gradient(118deg, #20130f 0%, #3b241b 40%, #654331 72%, #9a704a 100%);
 }
 
+.hero__video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  z-index: 0;
+  pointer-events: none;
+}
+
 .hero__gradient {
   position: absolute;
   inset: 0;
+  z-index: 1;
   background: linear-gradient(
     to top,
     rgba(32,19,15,.86) 0%,
     rgba(44,26,16,.48) 48%,
     rgba(44,26,16,.12) 100%
   );
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero__video {
+    display: none;
+  }
 }
 
 .hero__stats {

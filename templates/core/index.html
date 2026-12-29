@@ -10,6 +10,18 @@
     <section class="hero" aria-label="Banner principal">
       
       <div class="hero__bg" aria-hidden="true"></div>
+      <video
+        class="hero__video"
+        autoplay
+        muted
+        loop
+        playsinline
+        preload="metadata"
+        poster="{% static 'img/coleccion-almadorada.webp' %}"
+        aria-hidden="true"
+      >
+        <source src="{% static 'video/hero-oro-del-sol.mp4' %}" type="video/mp4">
+      </video>
       <div class="hero__gradient"></div>
 
       <div class="hero__stats" aria-label="Cifras clave">
@@ -134,6 +146,19 @@
         <h2 class="heading" id="h-productos">Más <em>deseados</em></h2>
         <a href="{% url 'core:catalogo' %}" class="link-underline">Ver catálogo completo →</a>
       </div>
+
+      {% if categorias %}
+      <nav class="home-categories reveal" aria-label="Explorar por categoría">
+        {% for cat in categorias %}
+        <a class="home-category-chip" href="{% url 'core:catalogo' %}?categoria={{ cat.pk }}">
+          {{ cat.nombre }}
+        </a>
+        {% endfor %}
+        <a class="home-category-chip home-category-chip--all" href="{% url 'core:catalogo' %}">
+          Ver todo →
+        </a>
+      </nav>
+      {% endif %}
 
       <div class="products-filter-bar" id="productsFilterBar" hidden>
         <p class="products-filter-bar__status" id="productsFilterStatus" aria-live="polite"></p>

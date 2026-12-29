@@ -3,7 +3,7 @@
 
 {% block title %}{{ producto.nombre }} | Oro del Sol{% endblock %}
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/producto-detalle.css' %}?v=4">
+<link rel="stylesheet" href="{% static 'css/producto-detalle.css' %}?v=5">
 {% endblock %}
 
 {% block content %}
@@ -147,20 +147,31 @@
       {% endif %}
 
       <div class="product-detail__actions">
-        <button
-          type="button"
-          class="product-detail__cta"
-          id="detalleAddCart"
-          data-action="add-to-cart"
-          data-product-name="{{ producto.nombre }}{% if variante_inicial %} ({{ variante_inicial.talla_label }} · {{ variante_inicial.material_nombre }}){% endif %}"
-          data-product-base-name="{{ producto.nombre }}"
-          {% if variante_inicial %}data-variant-id="{{ variante_inicial.id }}"{% endif %}
-          data-product-price="{% if variante_inicial %}{{ variante_inicial.precio_final }}{% else %}{{ producto.precio|floatformat:0 }}{% endif %}"
-          data-stone-check-url="{% url 'core:producto_piedra_disponible' producto.pk 'REF' %}"
-          {% if variante_inicial and not variante_inicial.disponible %}disabled{% endif %}
-        >
-          {% if variante_inicial and not variante_inicial.disponible %}Agotado{% else %}Añadir al carrito{% endif %}
-        </button>
+        <div class="product-detail__cta-row">
+          <button
+            type="button"
+            class="product-detail__cta"
+            id="detalleAddCart"
+            data-action="add-to-cart"
+            data-product-name="{{ producto.nombre }}{% if variante_inicial %} ({{ variante_inicial.talla_label }} · {{ variante_inicial.material_nombre }}){% endif %}"
+            data-product-base-name="{{ producto.nombre }}"
+            {% if variante_inicial %}data-variant-id="{{ variante_inicial.id }}"{% endif %}
+            data-product-price="{% if variante_inicial %}{{ variante_inicial.precio_final }}{% else %}{{ producto.precio|floatformat:0 }}{% endif %}"
+            data-stone-check-url="{% url 'core:producto_piedra_disponible' producto.pk 'REF' %}"
+            {% if variante_inicial and not variante_inicial.disponible %}disabled{% endif %}
+          >
+            {% if variante_inicial and not variante_inicial.disponible %}Agotado{% else %}Añadir al carrito{% endif %}
+          </button>
+
+          <button
+            type="button"
+            class="product-detail__fav"
+            data-action="favorite"
+            aria-label="Añadir {{ producto.nombre }} a favoritos"
+            aria-pressed="false"
+            title="Guardar en favoritos"
+          >♡</button>
+        </div>
 
         <a href="{% url 'core:catalogo' %}" class="product-detail__back link-underline">
           ← Volver al catálogo

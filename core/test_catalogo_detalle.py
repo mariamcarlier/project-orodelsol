@@ -176,3 +176,40 @@ class CatalogoDetalleTests(TestCase):
         self.assertContains(r, "Descripción y detalles")
         self.assertContains(r, "Especificaciones de la pieza")
         self.assertContains(r, "Certificado Oro 18K y cuidados")
+
+    def test_pagina_favoritos_propia_y_enlace_en_header(self):
+        borrador = Producto.objects.create(
+            coleccion=self.coleccion,
+            nombre="Borrador Favoritos",
+            precio=Decimal("0.00"),
+            es_borrador=True,
+            activo=True,
+        )
+        url_fav = reverse("core:favoritos")
+        r = self.client.get(url_fav)
+        self.assertEqual(r.status_code, 200)
+        self.assertTemplateUsed(r, "core/catalogo/favoritos.html")
+        self.assertContains(r, self.producto.nombre)
+        self.assertNotContains(r, borrador.nombre)
+        self.assertEqual(self.client.post(url_fav).status_code, 405)
+
+        r_inicio = self.client.get(reverse("core:inicio"))
+        self.assertContains(r_inicio, f'id="favoritesToggle" href="{url_fav}"')
+
+    def test_inicio_solo_muestra_destacados_cuando_existen(self):
+        destacado = Producto.objects.create(
+            coleccion=self.coleccion,
+            categoria=self.categoria,
+            codigo="AN-0777",
+            nombre="Anillo Corona Real",
+            precio=Decimal("2200000.00"),
+            imagen_url="https://example.com/corona.jpg",
+            destacado=True,
+            activo=True,
+        )
+        r = self.client.get(reverse("core:inicio"))
+        self.assertEqual(r.status_code, 200)
+        self.assertTrue(r.context["solo_destacados"])
+        self.assertContains(r, destacado.nombre)
+        self.assertNotContains(r, self.producto.nombre)
+        self.assertContains(r, f"?categoria={self.categoria.pk}")

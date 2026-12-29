@@ -1,0 +1,170 @@
+/* ═══════════════════════════════════════════════════════════════
+   favoritos.css — Apartado propio de joyas guardadas (/favoritos/)
+   Usa exclusivamente variables de static/css/tokens.css
+   ═══════════════════════════════════════════════════════════════ */
+
+.favorites-page {
+  width: min(var(--container-lg), calc(100% - 2 * var(--gutter)));
+  margin: 0 auto;
+  padding-block: var(--space-page-top) var(--space-page-bottom);
+  overflow-x: clip;
+}
+
+.favorites-heading {
+  margin: 24px 0 36px;
+  text-align: center;
+}
+
+.favorites-heading .eyebrow {
+  display: block;
+  margin-bottom: 8px;
+  color: var(--color-cacao);
+}
+
+.favorites-heading .heading {
+  margin-bottom: 8px;
+}
+
+.favorites-heading__count {
+  margin: 0 auto;
+  color: var(--color-text-muted);
+  font-size: 14px;
+}
+
+.favorites-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  row-gap: 36px;
+}
+
+.favorite-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.favorite-card__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1 1 auto;
+  min-height: 40px;
+  padding: 8px 14px;
+  border: 1px solid var(--color-cacao);
+  border-radius: var(--radius);
+  background: var(--color-cacao);
+  color: var(--color-text-on-dark);
+  font-family: var(--font-body);
+  font-size: 12px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background var(--ease-fast), border-color var(--ease-fast), color var(--ease-fast);
+}
+
+.favorite-card__btn:hover {
+  background: var(--color-cacao-hover);
+  border-color: var(--color-cacao-hover);
+}
+
+.favorite-card__btn--ghost {
+  background: var(--color-offwhite);
+  border-color: var(--color-oro-borde);
+  color: var(--color-text-dark);
+}
+
+.favorite-card__btn--ghost:hover {
+  background: var(--color-ivory);
+  border-color: var(--color-cacao);
+  color: var(--color-cacao);
+}
+
+.favorite-card__btn:focus-visible,
+.favorites-empty__cta:focus-visible {
+  outline: 0;
+  box-shadow: var(--focus-ring);
+}
+
+.favorites-empty {
+  max-width: 480px;
+  margin: 24px auto 0;
+  padding: 48px 28px;
+  border: 1px solid var(--color-nude);
+  border-radius: var(--radius-lg);
+  background: var(--color-offwhite);
+  text-align: center;
+}
+
+.favorites-empty__title {
+  margin: 0 0 10px;
+  color: var(--color-text-dark);
+  font-family: var(--font-display);
+  font-size: 26px;
+}
+
+.favorites-empty__text {
+  margin: 0 0 24px;
+  color: var(--color-text-muted);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.favorites-empty__cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 46px;
+  padding: 10px 28px;
+  border: 1px solid var(--color-cacao);
+  border-radius: var(--radius);
+  background: var(--color-cacao);
+  color: var(--color-text-on-dark);
+  font-family: var(--font-body);
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-decoration: none;
+  transition: background var(--ease-fast);
+}
+
+.favorites-empty__cta:hover {
+  background: var(--color-cacao-hover);
+}
+
+@media (max-width: 900px) {
+  .favorites-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .favorites-heading {
+    margin: 16px 0 24px;
+  }
+
+  .favorites-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 24px 12px;
+  }
+
+  .favorites-grid .product-card__name {
+    font-size: 15px;
+    line-height: 1.25;
+  }
+
+  .favorite-card__actions {
+    flex-direction: column;
+  }
+
+  .favorite-card__btn {
+    width: 100%;
+    min-height: 42px;
+  }
+}
+
+@media (max-width: 360px) {
+  .favorites-grid {
+    grid-template-columns: 1fr;
+  }
+}

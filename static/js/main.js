@@ -476,20 +476,6 @@ function initStoreControls() {
   initSearchDialog();
   DOM.clearProductFilters?.addEventListener('click', clearAllProductFilters);
 
-  if (DOM.favoritesToggle) {
-    DOM.favoritesToggle.addEventListener('click', () => {
-      if (!document.getElementById('productos')) {
-        window.location.assign(`${DOM.favoritesToggle.dataset.homeUrl}?showFavorites=1#productos`);
-        return;
-      }
-      showingFavorites = !showingFavorites;
-      DOM.favoritesToggle.setAttribute('aria-pressed', String(showingFavorites));
-      DOM.favoritesToggle.classList.toggle('is-active', showingFavorites);
-      updateProductFilters();
-      document.getElementById('productos')?.scrollIntoView({ behavior: 'smooth' });
-    });
-  }
-
   if (DOM.cartToggle) DOM.cartToggle.addEventListener('click', () => openDialog(DOM.cartDialog));
 
   document.querySelectorAll('[data-close-store-dialog]').forEach((button) => {
@@ -627,14 +613,6 @@ function initStoreControls() {
       }
     }
   });
-
-  const params = new URLSearchParams(window.location.search);
-  if (params.get('showFavorites') === '1' && DOM.favoritesToggle) {
-    showingFavorites = true;
-    DOM.favoritesToggle.setAttribute('aria-pressed', 'true');
-    DOM.favoritesToggle.classList.add('is-active');
-    updateProductFilters();
-  }
 }
 
 function initPasswordVisibility() {
