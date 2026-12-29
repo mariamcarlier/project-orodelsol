@@ -58,16 +58,19 @@ def inicio(request):
             filter=Q(productos__activo=True, productos__es_borrador=False),
         )
     )
-    productos = (
-        Producto.objects.publicos()
-        .select_related("coleccion")
-        .prefetch_related("piedras")
-        .con_fotografia_principal()[:4]
+    categorias = selectors_catalogo.listar_categorias_activas()
+    productos, solo_destacados = selectors_catalogo.obtener_productos_destacados_inicio(
+        limite=4
     )
     return render(
         request,
         "core/index.html",
-        {"colecciones": colecciones, "productos": productos},
+        {
+            "colecciones": colecciones,
+            "categorias": categorias,
+            "productos": productos,
+            "solo_destacados": solo_destacados,
+        },
     )
 
 
@@ -174,6 +177,23 @@ def catalogo_detalle(request, pk):
             "variante_inicial": variante_inicial,
             "tiene_variantes": bool(variantes_json),
             "relacionados": relacionados,
+            "breadcrumbs": breadcrumbs,
+        },
+    )
+
+
+@require_GET
+def favoritos(request):
+    """Apartado propio de joyas guardadas en favoritos (separado de la portada)."""
+    breadcrumbs = [
+        ("Inicio", reverse("core:inicio")),
+        ("Mis favoritos", None),
+    ]
+    return render(
+        request,
+        "core/catalogo/favoritos.html",
+        {
+            "productos_favoritos_json": selectors_catalogo.serializar_productos_para_favoritos(),
             "breadcrumbs": breadcrumbs,
         },
     )
