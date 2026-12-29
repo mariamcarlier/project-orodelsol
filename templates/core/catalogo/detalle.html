@@ -1,0 +1,264 @@
+{% extends "base.html" %}
+{% load static dashboard_formatos %}
+
+{% block title %}{{ producto.nombre }} | Oro del Sol{% endblock %}
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/producto-detalle.css' %}?v=4">
+{% endblock %}
+
+{% block content %}
+<div class="product-detail-page">
+  {% include "partials/breadcrumbs.html" %}
+
+  <section class="product-detail" data-product-id="{{ producto.pk }}" aria-labelledby="detalleTitulo">
+    {# Columna de galería fija (miniaturas verticales + foto grande estilo Pandora) #}
+    <div class="product-detail__gallery">
+      {% if galeria|length > 1 %}
+      <div class="product-detail__thumbs" role="group" aria-label="Galería de imágenes de {{ producto.nombre }}">
+        {% for imagen in galeria %}
+        <button
+          type="button"
+          class="product-detail__thumb{% if forloop.first %} is-active{% endif %}"
+          data-gallery-thumb
+          data-image-src="{{ imagen.src }}"
+          data-image-alt="{{ imagen.alt }}"
+          aria-pressed="{% if forloop.first %}true{% else %}false{% endif %}"
+          aria-label="Ver imagen {{ forloop.counter }} de {{ producto.nombre }}"
+        >
+          <img src="{{ imagen.miniatura }}" alt="{{ imagen.alt }}" loading="lazy">
+        </button>
+        {% endfor %}
+      </div>
+      {% endif %}
+
+      <div class="product-detail__stage">
+        {% if galeria %}
+          <img
+            id="detalleImagenPrincipal"
+            src="{{ galeria.0.src }}"
+            data-image-fallback="{% static 'img/coleccion-almadorada.webp' %}"
+            alt="{{ galeria.0.alt }}"
+          >
+        {% else %}
+          <img
+            id="detalleImagenPrincipal"
+            src="{% static 'img/coleccion-almadorada.webp' %}"
+            alt="{{ producto.nombre }}"
+          >
+        {% endif %}
+        {% if producto.destacado %}
+          <span class="product-card__badge product-card__badge--fav">Destacado</span>
+        {% endif %}
+      </div>
+    </div>
+
+    {# Columna editorial de compra: variantes (JODS-45), disponibilidad (JODS-44) y acordeones #}
+    <div class="product-detail__info">
+      <p class="eyebrow product-detail__eyebrow">
+        {{ producto.coleccion.nombre }}{% if producto.categoria %} · {{ producto.categoria.nombre }}{% endif %}
+      </p>
+      <h1 class="heading product-detail__title" id="detalleTitulo">{{ producto.nombre }}</h1>
+      {% if producto.codigo %}
+        <p class="product-detail__ref">Ref. {{ producto.codigo }}</p>
+      {% endif %}
+
+      <p class="product-detail__price" id="detallePrecio" aria-live="polite">
+        {% if variante_inicial %}
+          {{ variante_inicial.precio_final_cop }}
+        {% else %}
+          {{ producto.precio|cop }}
+        {% endif %}
+      </p>
+
+      {% if tiene_variantes and variante_inicial %}
+        <p class="product-detail__stock product-detail__stock--{{ variante_inicial.estado_codigo }}"
+           id="detalleStock"
+           aria-live="polite">
+          {{ variante_inicial.estado_texto }}
+        </p>
+      {% endif %}
+
+      {# Selector de Material + Cuadrícula de Tallas estilo Pandora (JODS-45) #}
+      {% if tiene_variantes %}
+      <div class="product-detail__section">
+        <div class="product-detail__picker-group">
+          <span class="product-detail__label" id="labelMateriales">Metal / Material</span>
+          <div class="product-detail__materials" role="group" aria-labelledby="labelMateriales">
+            {% for mat in materiales_variantes %}
+            <button
+              type="button"
+              class="product-detail__material{% if variante_inicial and variante_inicial.material_id == mat.id %} is-selected{% endif %}"
+              data-material-id="{{ mat.id }}"
+              data-material-slug="{{ mat.nombre|slugify }}"
+              aria-pressed="{% if variante_inicial and variante_inicial.material_id == mat.id %}true{% else %}false{% endif %}"
+            >
+              <span class="product-detail__swatch" aria-hidden="true"></span>
+              <span>{{ mat.nombre }}</span>
+            </button>
+            {% endfor %}
+          </div>
+        </div>
+
+        <div class="product-detail__picker-group">
+          <span class="product-detail__label" id="labelTallas">Talla</span>
+          <div class="product-detail__sizes" role="group" aria-labelledby="labelTallas">
+            {% for talla in tallas_variantes %}
+            <button
+              type="button"
+              class="product-detail__size{% if variante_inicial and variante_inicial.talla_id == talla.id %} is-selected{% endif %}"
+              data-talla-id="{{ talla.id }}"
+              aria-pressed="{% if variante_inicial and variante_inicial.talla_id == talla.id %}true{% else %}false{% endif %}"
+            >
+              {{ talla.label }}
+            </button>
+            {% endfor %}
+          </div>
+        </div>
+
+        <p class="product-detail__variant-summary" id="detalleVarianteResumen" aria-live="polite">
+          {% if variante_inicial %}
+            Selección actual: <strong>{{ variante_inicial.talla_label }} · {{ variante_inicial.material_nombre }}</strong>
+          {% endif %}
+        </p>
+      </div>
+      {% endif %}
+
+      {# Selector de piedra (reutiliza validación de static/js/main.js) #}
+      {% if producto.personalizable %}
+        {% with piedras=producto.piedras.all %}
+          {% if piedras %}
+          <div class="product-detail__section">
+            <div class="product-card__stones" role="group"
+                 aria-label="Elige la piedra de {{ producto.nombre }}">
+              <span class="product-card__stones-label">Piedra:</span>
+              {% for piedra in piedras %}
+              <button type="button" class="product-card__stone"
+                      data-stone-ref="{{ piedra.ref }}"
+                      data-stone-name="{{ piedra.nombre }}"
+                      title="{{ piedra.nombre }}"
+                      aria-label="{{ piedra.nombre }}"
+                      aria-pressed="false"
+                      {% if piedra.imagen %}style="background-image:url('{% static piedra.imagen %}')"{% endif %}></button>
+              {% endfor %}
+            </div>
+          </div>
+          {% endif %}
+        {% endwith %}
+      {% endif %}
+
+      <div class="product-detail__actions">
+        <button
+          type="button"
+          class="product-detail__cta"
+          id="detalleAddCart"
+          data-action="add-to-cart"
+          data-product-name="{{ producto.nombre }}{% if variante_inicial %} ({{ variante_inicial.talla_label }} · {{ variante_inicial.material_nombre }}){% endif %}"
+          data-product-base-name="{{ producto.nombre }}"
+          {% if variante_inicial %}data-variant-id="{{ variante_inicial.id }}"{% endif %}
+          data-product-price="{% if variante_inicial %}{{ variante_inicial.precio_final }}{% else %}{{ producto.precio|floatformat:0 }}{% endif %}"
+          data-stone-check-url="{% url 'core:producto_piedra_disponible' producto.pk 'REF' %}"
+          {% if variante_inicial and not variante_inicial.disponible %}disabled{% endif %}
+        >
+          {% if variante_inicial and not variante_inicial.disponible %}Agotado{% else %}Añadir al carrito{% endif %}
+        </button>
+
+        <a href="{% url 'core:catalogo' %}" class="product-detail__back link-underline">
+          ← Volver al catálogo
+        </a>
+      </div>
+
+      {# Acordeones nativos estilo Pandora (cero librerías externas) #}
+      <div class="product-detail__accordions">
+        <details class="product-detail__accordion" open>
+          <summary>Descripción y detalles</summary>
+          <div class="product-detail__accordion-body">
+            {% if producto.detalle %}
+              <p class="product-detail__lead">{{ producto.detalle }}</p>
+            {% endif %}
+            {% if producto.descripcion %}
+              <p class="body-text product-detail__desc">{{ producto.descripcion }}</p>
+            {% else %}
+              <p class="body-text product-detail__desc">Pieza elaborada a mano en oro 18K certificado.</p>
+            {% endif %}
+          </div>
+        </details>
+
+        <details class="product-detail__accordion">
+          <summary>Especificaciones de la pieza</summary>
+          <div class="product-detail__accordion-body">
+            <dl class="product-detail__specs">
+              <div>
+                <dt>Colección</dt>
+                <dd>{{ producto.coleccion.nombre }}</dd>
+              </div>
+              {% if producto.categoria %}
+              <div>
+                <dt>Categoría</dt>
+                <dd>{{ producto.categoria.nombre }}</dd>
+              </div>
+              {% endif %}
+              {% if tiene_variantes and variante_inicial %}
+              <div>
+                <dt>SKU</dt>
+                <dd id="detalleSku">{{ variante_inicial.sku }}</dd>
+              </div>
+              <div id="detallePesoRow"{% if not variante_inicial.peso_gramos %} hidden{% endif %}>
+                <dt>Peso aprox.</dt>
+                <dd id="detallePeso">{% if variante_inicial.peso_gramos %}{{ variante_inicial.peso_gramos }} g{% endif %}</dd>
+              </div>
+              {% endif %}
+            </dl>
+          </div>
+        </details>
+
+        <details class="product-detail__accordion">
+          <summary>Certificado Oro 18K y cuidados</summary>
+          <div class="product-detail__accordion-body">
+            <p class="body-text product-detail__desc">
+              Cada joya incluye certificado de autenticidad en oro 18K. Para conservar su brillo,
+              guárdala en su estuche individual, evita el contacto con perfumes o químicos y límpiala
+              con un paño suave y seco.
+            </p>
+          </div>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  {% if relacionados %}
+  <section class="product-detail__related" aria-labelledby="detalleRelacionadosTitulo">
+    <h2 class="heading" id="detalleRelacionadosTitulo">También te puede <em>interesar</em></h2>
+    <div class="products-grid product-detail__related-grid">
+      {% for item in relacionados %}
+      <article class="product-card" data-product-id="{{ item.pk }}">
+        <div class="product-card__media">
+          <a class="product-card__media-link" href="{% url 'core:catalogo_detalle' item.pk %}" aria-label="Ver detalle de {{ item.nombre }}">
+            {% with imagen=item.imagen_catalogo %}
+            {% if imagen %}
+              <img src="{{ imagen }}" data-image-fallback="{% static 'img/coleccion-almadorada.webp' %}" alt="{{ item.nombre }}" loading="lazy">
+            {% else %}
+              <img src="{% static 'img/coleccion-almadorada.webp' %}" alt="{{ item.nombre }}" loading="lazy">
+            {% endif %}
+            {% endwith %}
+          </a>
+        </div>
+        <div class="product-card__info">
+          <span class="product-card__label">{{ item.coleccion.nombre }}</span>
+          <h3 class="product-card__name">
+            <a class="product-card__link" href="{% url 'core:catalogo_detalle' item.pk %}">{{ item.nombre }}</a>
+          </h3>
+          <p class="product-card__price"><strong>{{ item.precio|cop }}</strong></p>
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+</div>
+
+{{ variantes_json|json_script:"variantes-data" }}
+{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'js/modulos/catalogo/detalle/variantes.js' %}?v=3"></script>
+{% endblock %}

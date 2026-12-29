@@ -4,67 +4,134 @@
 {% block title %}Catálogo | Oro del Sol{% endblock %}
 {% block body_class %}catalog-body{% endblock %}
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/catalogo.css' %}?v=5">
+<link rel="stylesheet" href="{% static 'css/catalogo.css' %}?v=8">
 {% endblock %}
 
 {% block content %}
 <section class="catalog-page" aria-labelledby="catalog-title">
+  {# Cabecera editorial compacta estilo joyería de lujo #}
   <header class="catalog-heading">
     <span class="eyebrow">Joyería fina en oro 18K</span>
     <h1 class="heading" id="catalog-title">Nuestro <em>catálogo</em></h1>
-    <p class="body-text">Explora los diseños disponibles de Oro del Sol.</p>
+    <p class="body-text">Piezas diseñadas a mano con certificado de autenticidad.</p>
   </header>
 
-  <section class="catalog-search" aria-labelledby="catalog-search-title">
-    <h2 class="catalog-search__title" id="catalog-search-title">Buscar en Oro del Sol</h2>
-    <form class="catalog-search__form" method="get" action="{% url 'core:catalogo' %}" role="search">
-      <label class="sr-only" for="catalog-query">Buscar productos y colecciones</label>
-      <svg class="catalog-search__icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-        <circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="1.6"/>
-        <path d="m16 16 4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
-      </svg>
-      <input
-        id="catalog-query"
-        name="q"
-        type="search"
-        value="{{ busqueda }}"
-        placeholder="Busca anillos, colecciones y más..."
-      >
-    </form>
+  {# Chips de categoría (JODS-41) conservando búsqueda, colección y orden #}
+  {% if categorias %}
+  <nav class="catalog-filters" aria-label="Filtrar por categoría">
+    <a class="catalog-filter-chip{% if not categoria_activa %} is-active{% endif %}"
+       href="{% url 'core:catalogo' %}{% if busqueda or coleccion_id or orden != 'destacados' %}?{% if busqueda %}q={{ busqueda|urlencode }}{% endif %}{% if coleccion_id %}{% if busqueda %}&amp;{% endif %}coleccion={{ coleccion_id }}{% endif %}{% if orden != 'destacados' %}{% if busqueda or coleccion_id %}&amp;{% endif %}orden={{ orden }}{% endif %}{% endif %}"
+       {% if not categoria_activa %}aria-current="true"{% endif %}>
+      Todas
+    </a>
+    {% for cat in categorias %}
+    <a class="catalog-filter-chip{% if categoria_id == cat.pk %} is-active{% endif %}"
+       href="{% url 'core:catalogo' %}?categoria={{ cat.pk }}{% if busqueda %}&amp;q={{ busqueda|urlencode }}{% endif %}{% if coleccion_id %}&amp;coleccion={{ coleccion_id }}{% endif %}{% if orden != 'destacados' %}&amp;orden={{ orden }}{% endif %}"
+       {% if categoria_id == cat.pk %}aria-current="true"{% endif %}>
+      {{ cat.nombre }}
+    </a>
+    {% endfor %}
+  </nav>
+  {% endif %}
 
-    <div class="catalog-search__popular">
-      <h3>Búsquedas populares</h3>
-      <nav aria-label="Búsquedas populares">
-        <a href="{% url 'core:catalogo' %}?q=anillos">Anillos</a>
-        <a href="{% url 'core:catalogo' %}?q=pulseras">Pulseras</a>
-        <a href="{% url 'core:catalogo' %}?q=aretes">Aretes</a>
-        <a href="{% url 'core:catalogo' %}?q=dijes">Dijes</a>
-      </nav>
+  {# Barra horizontal estilo Pandora: conteo + filtros activos | búsqueda, colección y orden #}
+  <div class="catalog-toolbar">
+    <div class="catalog-toolbar__meta">
+      <p class="catalog-results__count" aria-live="polite">
+        <strong>{{ total_productos }}</strong> producto{{ total_productos|pluralize:"s" }}
+        {% if categoria_activa %}en {{ categoria_activa.nombre }}{% endif %}
+        {% if coleccion_activa %}· {{ coleccion_activa.nombre }}{% endif %}
+        {% if busqueda %}para “{{ busqueda }}”{% endif %}
+      </p>
+
+      {% if hay_filtros %}
+      <div class="catalog-active-filters" aria-label="Filtros aplicados">
+        {% if categoria_activa %}
+        <a class="catalog-active-pill"
+           href="{% url 'core:catalogo' %}{% if busqueda or coleccion_id or orden != 'destacados' %}?{% if busqueda %}q={{ busqueda|urlencode }}{% endif %}{% if coleccion_id %}{% if busqueda %}&amp;{% endif %}coleccion={{ coleccion_id }}{% endif %}{% if orden != 'destacados' %}{% if busqueda or coleccion_id %}&amp;{% endif %}orden={{ orden }}{% endif %}{% endif %}"
+           aria-label="Quitar categoría {{ categoria_activa.nombre }}">
+          {{ categoria_activa.nombre }} <span aria-hidden="true">×</span>
+        </a>
+        {% endif %}
+        {% if coleccion_activa %}
+        <a class="catalog-active-pill"
+           href="{% url 'core:catalogo' %}{% if categoria_id or busqueda or orden != 'destacados' %}?{% if categoria_id %}categoria={{ categoria_id }}{% endif %}{% if busqueda %}{% if categoria_id %}&amp;{% endif %}q={{ busqueda|urlencode }}{% endif %}{% if orden != 'destacados' %}{% if categoria_id or busqueda %}&amp;{% endif %}orden={{ orden }}{% endif %}{% endif %}"
+           aria-label="Quitar colección {{ coleccion_activa.nombre }}">
+          {{ coleccion_activa.nombre }} <span aria-hidden="true">×</span>
+        </a>
+        {% endif %}
+        {% if busqueda %}
+        <a class="catalog-active-pill"
+           href="{% url 'core:catalogo' %}{% if categoria_id or coleccion_id or orden != 'destacados' %}?{% if categoria_id %}categoria={{ categoria_id }}{% endif %}{% if coleccion_id %}{% if categoria_id %}&amp;{% endif %}coleccion={{ coleccion_id }}{% endif %}{% if orden != 'destacados' %}{% if categoria_id or coleccion_id %}&amp;{% endif %}orden={{ orden }}{% endif %}{% endif %}"
+           aria-label="Quitar búsqueda {{ busqueda }}">
+          “{{ busqueda }}” <span aria-hidden="true">×</span>
+        </a>
+        {% endif %}
+        <a class="catalog-search__clear" href="{% url 'core:catalogo' %}">Limpiar todo</a>
+      </div>
+      {% endif %}
     </div>
 
-    {% if busqueda %}
-      <a class="catalog-search__clear" href="{% url 'core:catalogo' %}">Limpiar búsqueda</a>
-    {% endif %}
-  </section>
+    <form class="catalog-controls" method="get" action="{% url 'core:catalogo' %}" role="search">
+      {% if categoria_id %}
+        <input type="hidden" name="categoria" value="{{ categoria_id }}">
+      {% endif %}
+
+      <div class="catalog-controls__search">
+        <label class="sr-only" for="catalog-query">Buscar por nombre o código</label>
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="1.6"/>
+          <path d="m16 16 4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+        </svg>
+        <input
+          id="catalog-query"
+          name="q"
+          type="search"
+          value="{{ busqueda }}"
+          placeholder="Buscar por nombre o ref..."
+        >
+      </div>
+
+      {% if colecciones %}
+      <label class="sr-only" for="catalog-collection">Filtrar por colección</label>
+      <select class="catalog-select" id="catalog-collection" name="coleccion">
+        <option value="">Todas las colecciones</option>
+        {% for col in colecciones %}
+        <option value="{{ col.pk }}"{% if coleccion_id == col.pk %} selected{% endif %}>
+          {{ col.nombre }}
+        </option>
+        {% endfor %}
+      </select>
+      {% endif %}
+
+      <label class="sr-only" for="catalog-order">Ordenar productos</label>
+      <select class="catalog-select" id="catalog-order" name="orden">
+        {% for clave, etiqueta in ordenes_disponibles %}
+        <option value="{{ clave }}"{% if orden == clave %} selected{% endif %}>
+          {{ etiqueta }}
+        </option>
+        {% endfor %}
+      </select>
+
+      <button class="catalog-submit" type="submit">Aplicar</button>
+    </form>
+  </div>
 
   <div class="catalog-results">
-    <p class="catalog-results__count" aria-live="polite">
-      {{ total_productos }} producto{{ total_productos|pluralize:"s" }}
-      {% if busqueda %}para “{{ busqueda }}”{% endif %}
-    </p>
-
     <div class="products-grid catalog-grid" id="productos">
       {% for producto in productos %}
         <article class="product-card" data-product-id="{{ producto.pk }}">
           {% with nombre=producto.nombre|cut:"[DEMO] " coleccion=producto.coleccion.nombre|cut:"[DEMO] " %}
           <div class="product-card__media">
-            {% with imagen=producto.imagen_catalogo %}
-            {% if imagen %}
-              <img src="{{ imagen }}" data-image-fallback="{% static 'img/coleccion-almadorada.webp' %}" alt="{{ nombre }}" loading="lazy">
-            {% else %}
-              <img src="{% static 'img/coleccion-almadorada.webp' %}" alt="{{ nombre }}" loading="lazy">
-            {% endif %}
-            {% endwith %}
+            <a class="product-card__media-link" href="{% url 'core:catalogo_detalle' producto.pk %}" aria-label="Ver detalle de {{ nombre }}">
+              {% with imagen=producto.imagen_catalogo %}
+              {% if imagen %}
+                <img src="{{ imagen }}" data-image-fallback="{% static 'img/coleccion-almadorada.webp' %}" alt="{{ nombre }}" loading="lazy">
+              {% else %}
+                <img src="{% static 'img/coleccion-almadorada.webp' %}" alt="{{ nombre }}" loading="lazy">
+              {% endif %}
+              {% endwith %}
+            </a>
             {% if producto.destacado %}<span class="product-card__badge product-card__badge--fav">Destacado</span>{% endif %}
             <div class="product-card__actions">
               <button class="product-card__btn" type="button" data-action="favorite"
@@ -79,7 +146,9 @@
           </div>
           <div class="product-card__info">
             <span class="product-card__label">{{ coleccion }}</span>
-            <h2 class="product-card__name">{{ nombre }}</h2>
+            <h2 class="product-card__name">
+              <a class="product-card__link" href="{% url 'core:catalogo_detalle' producto.pk %}">{{ nombre }}</a>
+            </h2>
             <p class="product-card__price"><strong>{{ producto.precio|cop }}</strong></p>
             {% if producto.personalizable %}
               {% with piedras=producto.piedras.all %}
@@ -105,8 +174,8 @@
         </article>
       {% empty %}
         <p class="catalog-empty">
-          {% if busqueda %}
-            No encontramos productos con esa búsqueda. Prueba con otro nombre o colección.
+          {% if hay_filtros %}
+            No encontramos productos con esos filtros. Prueba con otro nombre, código, colección o categoría.
           {% else %}
             Aún no hay productos publicados. Vuelve pronto para descubrir nuestros diseños.
           {% endif %}
@@ -117,11 +186,11 @@
     {% if productos.has_other_pages %}
       <nav class="catalog-pagination" aria-label="Paginación del catálogo">
         {% if productos.has_previous %}
-          <a href="?{% if busqueda %}q={{ busqueda|urlencode }}&amp;{% endif %}page={{ productos.previous_page_number }}">Anterior</a>
+          <a href="?{% if busqueda %}q={{ busqueda|urlencode }}&amp;{% endif %}{% if categoria_id %}categoria={{ categoria_id }}&amp;{% endif %}{% if coleccion_id %}coleccion={{ coleccion_id }}&amp;{% endif %}{% if orden != 'destacados' %}orden={{ orden }}&amp;{% endif %}page={{ productos.previous_page_number }}">Anterior</a>
         {% endif %}
         <span>Página {{ productos.number }} de {{ productos.paginator.num_pages }}</span>
         {% if productos.has_next %}
-          <a href="?{% if busqueda %}q={{ busqueda|urlencode }}&amp;{% endif %}page={{ productos.next_page_number }}">Siguiente</a>
+          <a href="?{% if busqueda %}q={{ busqueda|urlencode }}&amp;{% endif %}{% if categoria_id %}categoria={{ categoria_id }}&amp;{% endif %}{% if coleccion_id %}coleccion={{ coleccion_id }}&amp;{% endif %}{% if orden != 'destacados' %}orden={{ orden }}&amp;{% endif %}page={{ productos.next_page_number }}">Siguiente</a>
         {% endif %}
       </nav>
     {% endif %}

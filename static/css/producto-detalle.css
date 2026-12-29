@@ -1,0 +1,547 @@
+/* ═══════════════════════════════════════════════════════════════
+   producto-detalle.css — Ficha pública estilo joyería editorial (Pandora)
+   Usa exclusivamente variables de static/css/tokens.css
+   ═══════════════════════════════════════════════════════════════ */
+
+.product-detail-page {
+  width: min(var(--container-lg), calc(100% - 2 * var(--gutter)));
+  margin: 0 auto;
+  padding-block: var(--space-page-top) var(--space-page-bottom);
+  overflow-x: clip;
+}
+
+.product-detail-page .breadcrumbs__list {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+
+.product-detail {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.95fr);
+  gap: 56px;
+  align-items: start;
+  margin-top: 24px;
+}
+
+.product-detail__info {
+  min-width: 0;
+}
+
+/* ── Galería sticky con riel vertical de miniaturas ── */
+.product-detail__gallery {
+  position: sticky;
+  top: 108px;
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  min-width: 0;
+}
+
+.product-detail__thumbs {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  flex: 0 0 76px;
+}
+
+.product-detail__thumb {
+  width: 76px;
+  height: 76px;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--color-nude);
+  border-radius: var(--radius);
+  background: var(--color-offwhite);
+  cursor: pointer;
+  transition: border-color var(--ease-fast);
+}
+
+.product-detail__thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.product-detail__thumb.is-active,
+.product-detail__thumb:hover {
+  border-color: var(--color-cacao);
+}
+
+.product-detail__thumb:focus-visible {
+  outline: 0;
+  box-shadow: var(--focus-ring);
+}
+
+.product-detail__stage {
+  position: relative;
+  flex: 1 1 auto;
+  aspect-ratio: 1 / 1;
+  overflow: hidden;
+  border: 1px solid var(--color-nude);
+  border-radius: var(--radius-lg);
+  background: var(--color-offwhite);
+}
+
+.product-detail__stage img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+/* ── Información principal ── */
+.product-detail__eyebrow {
+  display: block;
+  margin: 0 0 8px;
+  color: var(--color-cacao);
+}
+
+.product-detail__title {
+  margin: 0 0 6px;
+  color: var(--color-text-dark);
+}
+
+.product-detail__ref {
+  margin: 0 0 14px;
+  color: var(--color-text-muted);
+  font-size: 13px;
+  letter-spacing: 0.04em;
+}
+
+.product-detail__price {
+  margin: 0 0 12px;
+  color: var(--color-text-dark);
+  font-family: var(--font-display);
+  font-size: clamp(28px, 3vw, 36px);
+  font-weight: 500;
+}
+
+/* ── Disponibilidad por variante (JODS-44) ── */
+.product-detail__stock {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 4px;
+  padding: 6px 14px;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--color-oro-borde);
+  background: var(--color-ivory);
+  color: var(--color-text-dark);
+  font-size: 13px;
+}
+
+.product-detail__stock::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-full);
+  background: var(--color-oro-borde);
+}
+
+.product-detail__stock--disponible {
+  border-color: var(--state-ok);
+}
+
+.product-detail__stock--disponible::before {
+  background: var(--state-ok);
+}
+
+.product-detail__stock--pocas_unidades {
+  border-color: var(--state-warning);
+}
+
+.product-detail__stock--pocas_unidades::before {
+  background: var(--state-warning);
+}
+
+.product-detail__stock--agotado {
+  border-color: var(--state-danger);
+}
+
+.product-detail__stock--agotado::before {
+  background: var(--state-danger);
+}
+
+/* ── Selectores de Material y Talla (estilo Pandora, JODS-45) ── */
+.product-detail__section {
+  padding-top: 20px;
+  margin-top: 20px;
+  border-top: 1px solid var(--color-nude);
+}
+
+.product-detail__picker-group + .product-detail__picker-group {
+  margin-top: 18px;
+}
+
+.product-detail__label {
+  display: block;
+  margin-bottom: 10px;
+  color: var(--color-text-dark);
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.product-detail__materials {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.product-detail__material {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 8px 16px;
+  border: 1px solid var(--color-oro-borde);
+  border-radius: var(--radius-full);
+  background: var(--color-offwhite);
+  color: var(--color-text-dark);
+  font-family: var(--font-body);
+  font-size: 13px;
+  cursor: pointer;
+  transition: background var(--ease-fast), color var(--ease-fast), border-color var(--ease-fast);
+}
+
+.product-detail__material:hover {
+  border-color: var(--color-cacao);
+}
+
+.product-detail__material.is-selected {
+  border-color: var(--color-cacao);
+  background: var(--color-cacao);
+  color: var(--color-text-on-dark);
+}
+
+.product-detail__swatch {
+  width: 14px;
+  height: 14px;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--color-oro-borde);
+  background: var(--gold);
+}
+
+.product-detail__material[data-material-slug*="amarillo"] .product-detail__swatch {
+  background: var(--color-oro);
+}
+
+.product-detail__material[data-material-slug*="blanco"] .product-detail__swatch {
+  background: var(--color-ivory);
+}
+
+.product-detail__material[data-material-slug*="rosa"] .product-detail__swatch {
+  background: var(--color-caramel);
+}
+
+.product-detail__sizes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.product-detail__size {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 56px;
+  height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--color-oro-borde);
+  border-radius: var(--radius);
+  background: var(--color-offwhite);
+  color: var(--color-text-dark);
+  font-family: var(--font-body);
+  font-size: 13px;
+  cursor: pointer;
+  transition: background var(--ease-fast), color var(--ease-fast), border-color var(--ease-fast);
+}
+
+.product-detail__size:hover {
+  border-color: var(--color-cacao);
+}
+
+.product-detail__size.is-selected {
+  border-color: var(--color-cacao);
+  background: var(--color-cacao);
+  color: var(--color-text-on-dark);
+}
+
+.product-detail__size.is-soldout {
+  border-style: dashed;
+  opacity: 0.65;
+  text-decoration: line-through;
+}
+
+.product-detail__size.is-unavailable {
+  border-style: dotted;
+  opacity: 0.4;
+}
+
+.product-detail__material:focus-visible,
+.product-detail__size:focus-visible {
+  outline: 0;
+  box-shadow: var(--focus-ring);
+}
+
+.product-detail__variant-summary {
+  margin: 14px 0 0;
+  color: var(--color-text-muted);
+  font-size: 13px;
+}
+
+.product-detail__variant-summary strong {
+  color: var(--color-text-dark);
+  font-weight: 500;
+}
+
+/* ── Acciones ── */
+.product-detail__actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+  margin-top: 26px;
+}
+
+.product-detail__cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 50px;
+  padding: 12px 24px;
+  border: 1px solid var(--color-cacao);
+  border-radius: var(--radius);
+  background: var(--color-cacao);
+  color: var(--color-text-on-dark);
+  font-family: var(--font-body);
+  font-size: 14px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background var(--ease-fast), border-color var(--ease-fast);
+}
+
+.product-detail__cta:hover:not(:disabled) {
+  background: var(--color-cacao-hover);
+  border-color: var(--color-cacao-hover);
+}
+
+.product-detail__cta:disabled {
+  background: var(--color-nude);
+  border-color: var(--color-oro-borde);
+  color: var(--color-text-muted);
+  cursor: not-allowed;
+}
+
+.product-detail__cta:focus-visible {
+  outline: 0;
+  box-shadow: var(--focus-ring);
+}
+
+.product-detail__back {
+  color: var(--color-cacao);
+  font-size: 14px;
+}
+
+/* ── Acordeones desplegables estilo Pandora ── */
+.product-detail__accordions {
+  margin-top: 28px;
+  border-top: 1px solid var(--color-nude);
+}
+
+.product-detail__accordion {
+  border-bottom: 1px solid var(--color-nude);
+}
+
+.product-detail__accordion summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 0;
+  color: var(--color-text-dark);
+  font-size: 14px;
+  letter-spacing: 0.03em;
+  cursor: pointer;
+  list-style: none;
+}
+
+.product-detail__accordion summary::-webkit-details-marker {
+  display: none;
+}
+
+.product-detail__accordion summary::after {
+  content: "+";
+  color: var(--color-cacao);
+  font-size: 18px;
+  line-height: 1;
+}
+
+.product-detail__accordion[open] summary::after {
+  content: "−";
+}
+
+.product-detail__accordion summary:focus-visible {
+  outline: 0;
+  box-shadow: var(--focus-ring);
+}
+
+.product-detail__accordion-body {
+  padding: 0 0 18px;
+}
+
+.product-detail__lead {
+  margin: 0 0 8px;
+  color: var(--color-text-dark);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.product-detail__desc {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 14px;
+  line-height: 1.65;
+}
+
+.product-detail__specs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 24px;
+  margin: 0;
+}
+
+.product-detail__specs dt {
+  color: var(--color-text-muted);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.product-detail__specs dd {
+  margin: 4px 0 0;
+  color: var(--color-text-dark);
+  font-size: 14px;
+}
+
+/* ── Productos relacionados ── */
+.product-detail__related {
+  margin-top: 72px;
+  padding-top: 48px;
+  border-top: 1px solid var(--color-nude);
+}
+
+.product-detail__related .heading {
+  margin: 0 0 28px;
+}
+
+.product-detail__related-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  row-gap: 32px;
+}
+
+@media (max-width: 900px) {
+  .product-detail {
+    grid-template-columns: 1fr;
+    gap: 32px;
+  }
+
+  .product-detail__gallery {
+    position: static;
+    flex-direction: column-reverse;
+  }
+
+  .product-detail__thumbs {
+    flex-direction: row;
+    flex-wrap: wrap;
+    flex: none;
+  }
+
+  .product-detail__related-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .product-detail {
+    gap: 24px;
+    margin-top: 16px;
+  }
+
+  /* Tira horizontal deslizable de miniaturas en celular */
+  .product-detail__thumbs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    width: 100%;
+    padding-bottom: 4px;
+    gap: 10px;
+  }
+
+  .product-detail__thumbs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .product-detail__thumb {
+    flex: 0 0 64px;
+    width: 64px;
+    height: 64px;
+  }
+
+  /* Áreas táctiles cómodas (>= 44px) y cuadrícula uniforme de tallas */
+  .product-detail__material {
+    min-height: 44px;
+    padding: 8px 14px;
+    font-size: 13px;
+  }
+
+  .product-detail__sizes {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
+    gap: 8px;
+  }
+
+  .product-detail__size {
+    min-width: 0;
+    width: 100%;
+    min-height: 44px;
+  }
+
+  .product-detail__accordion summary {
+    min-height: 48px;
+  }
+
+  .product-detail__specs {
+    grid-template-columns: 1fr;
+  }
+
+  /* Relacionados en 2 columnas en celular */
+  .product-detail__related {
+    margin-top: 48px;
+    padding-top: 32px;
+  }
+
+  .product-detail__related-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px 12px;
+    max-width: none;
+  }
+
+  .product-detail__related-grid .product-card__name {
+    font-size: 15px;
+    line-height: 1.25;
+  }
+
+  .product-detail__related-grid .product-card__price {
+    font-size: 14px;
+  }
+}
+
+@media (max-width: 360px) {
+  .product-detail__related-grid {
+    grid-template-columns: 1fr;
+  }
+}

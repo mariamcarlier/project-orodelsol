@@ -527,7 +527,9 @@ function initStoreControls() {
     }
 
     const guardar = (piedra) => {
-      const clave = piedra ? `${id}-${piedra.ref}` : id;
+      const varianteId = button.dataset.variantId || '';
+      const baseClave = varianteId ? `${id}-v${varianteId}` : id;
+      const clave = piedra ? `${baseClave}-${piedra.ref}` : baseClave;
       const item = cart[clave] || {
         name: button.dataset.productName,
         price: Number(button.dataset.productPrice),
